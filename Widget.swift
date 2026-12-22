@@ -335,7 +335,10 @@ struct Panel: View {
       Divider()
       HStack {
         if store.enabled.isEmpty || settings {
-          Text("QuotaSurf · 0.2.0")
+          Text(
+            "QuotaSurf · "
+              + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+                ?? "0.2.1"))
         } else if !store.busy.isEmpty {
           ProgressView().controlSize(.small)
           Text("Refreshing…")
@@ -440,7 +443,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
       self, selector: #selector(reposition),
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
     store.schedule()
-    if store.alerts || store.resetAlerts { store.authorize() }
+    if store.alerts || store.resetAlerts {
+      store.authorize()
+    } else {
+      store.refreshPermission()
+    }
     store.refresh()
     store.updateIcon()
     if !defaults.bool(forKey: "shownQuotaSurf") {
@@ -460,6 +467,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
       panel.orderOut(nil)
       return
     }
+    store.refreshPermission()
     store.wake()
     position()
     panel.makeKeyAndOrderFront(nil)
@@ -488,6 +496,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
     withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
   ) {
-    completionHandler([.banner, .sound])
+    var options: UNNotificationPresentationOptions = [.banner, .list]
+    if notification.request.content.sound != nil { options.insert(.sound) }
+    completionHandler(options)
   }
 }

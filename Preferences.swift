@@ -126,8 +126,19 @@ struct Preferences: View {
         }
         Toggle("Quota restored after reset", isOn: $store.resetAlerts)
         Toggle("Silent notifications", isOn: $silent)
+        HStack {
+          Button("Send test notification") { store.sendTestNotification() }
+          if !store.testStatus.isEmpty {
+            Spacer()
+            Text(store.testStatus).font(.caption).foregroundStyle(.secondary)
+          }
+        }
         if store.denied {
-          Button("Check notification permission") {
+          Button(
+            store.bannersDisabled
+              ? "Enable notification banners in System Settings"
+              : "Allow notifications in System Settings"
+          ) {
             NSWorkspace.shared.open(
               URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")!)
           }
@@ -137,6 +148,7 @@ struct Preferences: View {
             .secondary)
         }
       }
+      .onAppear { store.refreshPermission() }
       Section("Allow alerts from") {
         ForEach(store.enabled, id: \.self) { name in
           Toggle(

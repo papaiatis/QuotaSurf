@@ -94,6 +94,8 @@ struct Snapshot: Codable {
   @Published var busy = Set<String>()
   @Published var updated: Date?
   @Published var denied = false
+  @Published var bannersDisabled = false
+  @Published var testStatus = ""
   @Published var enabled = [String]()
   @Published var interval = defaults.integer(forKey: "minutes") {
     didSet {
@@ -274,7 +276,8 @@ struct Snapshot: Codable {
         retryAfter[name] = nil
         defaults.set(
           try? JSONEncoder().encode(Snapshot(rows: rows, date: Date())), forKey: "cache" + name)
-        check(name, previous: previous)
+        if alerts || resetAlerts { await syncPermission(prompt: false) }
+        check(name, previous: previous, isFetch: true)
       } else {
         failures[name, default: 0] += 1
         let delay = min(3600, Double(interval * 60) * pow(2, Double(min(4, failures[name] ?? 1))))
@@ -311,26 +314,79 @@ struct Snapshot: Codable {
   }
   func authorize() {
     Task {
-      let allowed = try? await UNUserNotificationCenter.current().requestAuthorization(options: [
-        .alert, .sound,
-      ])
-      permission = allowed == true
-      denied = !permission
+      await syncPermission(prompt: true)
       checkAll()
     }
   }
+  func refreshPermission() {
+    Task { await syncPermission(prompt: false) }
+  }
+  func syncPermission(prompt: Bool) async {
+    let center = UNUserNotificationCenter.current()
+    var settings = await center.notificationSettings()
+    if settings.authorizationStatus == .notDetermined && prompt {
+      _ = try? await center.requestAuthorization(options: [.alert, .sound])
+      settings = await center.notificationSettings()
+    }
+    let allowed =
+      settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+    permission = allowed
+    bannersDisabled = allowed && settings.alertSetting == .disabled
+    denied = settings.authorizationStatus == .denied || bannersDisabled
+  }
+  func sendTestNotification() {
+    testStatus = "Sending…"
+    Task {
+      await syncPermission(prompt: true)
+      if !permission {
+        testStatus = "Notifications are off in System Settings."
+        return
+      }
+      if bannersDisabled {
+        testStatus = "Enable Banners or Alerts in System Settings."
+        return
+      }
+      let content = UNMutableNotificationContent()
+      content.title = "QuotaSurf"
+      content.body = "Notifications are working."
+      if !defaults.bool(forKey: "silent") { content.sound = .default }
+      do {
+        try await UNUserNotificationCenter.current().add(
+          UNNotificationRequest(
+            identifier: "test-" + UUID().uuidString, content: content, trigger: nil))
+        testStatus = "Test notification sent."
+      } catch {
+        denied = true
+        testStatus = "Couldn’t send notification: " + error.localizedDescription
+      }
+    }
+  }
   func checkAll() {
-    for name in enabled { check(name, previous: []) }
+    for name in enabled { check(name, previous: [], isFetch: false) }
     updateIcon()
   }
-  func check(_ name: String, previous: [Meter]) {
+  func check(_ name: String, previous: [Meter], isFetch: Bool) {
     guard results[name]?.error == nil else { return }
     for row in results[name]?.rows ?? [] where !row.expired {
       let id = [name, row.group, row.window].joined(separator: "-")
       let old = previous.first { $0.group == row.group && $0.window == row.window }
-      let renewed = old?.expired == true && row.left > (old?.left ?? 100)
       let lowKey = "low-" + id
-      if row.left > Double(threshold) || renewed { defaults.removeObject(forKey: lowKey) }
+      let emptyKey = "empty-" + id
+      let wasLow = defaults.bool(forKey: lowKey) || defaults.bool(forKey: emptyKey)
+      let windowAdvanced: Bool = {
+        guard let oldReset = old?.reset, let newReset = row.reset else { return false }
+        return newReset > oldReset + 60
+      }()
+      let renewedFromPrevious =
+        old != nil && (old!.expired || windowAdvanced) && row.left > old!.left
+      let renewedFromLow =
+        wasLow && row.left > Double(threshold) && (old == nil || row.left > old!.left)
+      let renewed = isFetch && (renewedFromPrevious || renewedFromLow)
+      if row.left > 0 { defaults.removeObject(forKey: emptyKey) }
+      if row.left > Double(threshold) || renewed || windowAdvanced {
+        defaults.removeObject(forKey: lowKey)
+        defaults.removeObject(forKey: emptyKey)
+      }
       guard permission, !mutedProviders.contains(name) else { continue }
       let detail = row.group.isEmpty ? name : name + " · " + row.shortGroup
       if renewed, resetAlerts {
@@ -338,14 +394,20 @@ struct Snapshot: Codable {
           "reset-" + id, title: detail + " · " + row.window + " reset",
           body: row.percent + " available again")
       }
-      if alerts, row.left <= Double(threshold), !defaults.bool(forKey: lowKey) {
+      if alerts, row.left <= 0, !defaults.bool(forKey: emptyKey) {
+        notify(
+          emptyKey, title: detail + " · " + row.window + " · 0% left",
+          body: row.reset == nil ? "Quota exhausted" : "Quota exhausted · Resets " + row.resetLabel,
+          alsoMark: [lowKey])
+      } else if alerts, row.left > 0, row.left <= Double(threshold), !defaults.bool(forKey: lowKey)
+      {
         notify(
           lowKey, title: detail + " · " + row.window + " · " + row.percent + " left",
           body: row.reset == nil ? "Low quota" : "Resets " + row.resetLabel)
       }
     }
   }
-  func notify(_ key: String, title: String, body: String) {
+  func notify(_ key: String, title: String, body: String, alsoMark: [String] = []) {
     guard pending.insert(key).inserted else { return }
     let content = UNMutableNotificationContent()
     content.title = title
@@ -355,8 +417,12 @@ struct Snapshot: Codable {
       defer { pending.remove(key) }
       do {
         try await UNUserNotificationCenter.current().add(
-          UNNotificationRequest(identifier: key, content: content, trigger: nil))
-        if key.hasPrefix("low-") { defaults.set(true, forKey: key) }
+          UNNotificationRequest(
+            identifier: key + "-" + UUID().uuidString, content: content, trigger: nil))
+        if key.hasPrefix("low-") || key.hasPrefix("empty-") {
+          defaults.set(true, forKey: key)
+        }
+        for extra in alsoMark { defaults.set(true, forKey: extra) }
       } catch { denied = true }
     }
   }
