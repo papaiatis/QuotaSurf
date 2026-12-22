@@ -28,9 +28,6 @@ By default, the menu bar shows your lowest remaining percentage. Click the wave 
 2. Launch QuotaSurf and click the wave in your menu bar.
 3. QuotaSurf detects [signed-in command-line tools](#supported-tools) automatically. Open **Settings → Providers** to choose which ones to track.
 
-> [!NOTE]
-> The first release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also [build from source](#build-from-source).
-
 ## Build from source
 
 You'll need [Xcode](https://developer.apple.com/xcode/), [Rust with Cargo](https://rustup.rs/), and at least one signed-in [provider CLI](#supported-tools). The build script signs the app locally.
