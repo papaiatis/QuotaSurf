@@ -1,0 +1,70 @@
+<p align="center">
+  <img src="Assets/QuotaSurf.png" width="104" alt="">
+</p>
+<h1 align="center">QuotaSurf</h1>
+<p align="center"><strong>See how much AI quota you have left and when it resets, right in your Mac’s menu bar.</strong></p>
+<p align="center">Codex · Claude Code · OpenCode Go · Google Antigravity</p>
+<p align="center"><a href="#get-started">Get started</a> · <a href="#supported-tools">Supported tools</a> · <a href="#make-it-yours">Settings</a> · <a href="#privacy">Privacy</a></p>
+
+<p align="center">
+  <img src="docs/dark.png" width="350" alt="Dark dashboard with quota dials for each provider, 12% weekly quota remaining and the next reset in 42 minutes">
+  &nbsp;
+  <img src="docs/compact.png" width="350" alt="Light dashboard showing the same sample quotas in compact rows">
+</p>
+<p align="center"><em>Dial and compact views with sample data.</em></p>
+
+By default, the menu bar shows your lowest remaining percentage. Click the wave to see which limit it belongs to and which one resets next. Those can be different windows. In the example above, Claude’s five-hour window resets in 42 minutes, but its weekly allowance has more than a day to go.
+
+## Get started
+
+QuotaSurf currently builds from source on **macOS 14 or later**. You'll need [Xcode](https://developer.apple.com/xcode/), [Rust with Cargo](https://rustup.rs/), and at least one signed-in [provider CLI](#supported-tools). The build script signs the app locally.
+
+```sh
+git clone https://github.com/papaiatis/QuotaSurf.git
+cd QuotaSurf
+./build.sh
+open target/QuotaSurf.app
+```
+
+Look for the wave in your menu bar. QuotaSurf detects installed tools and checks them in parallel. To keep the app, quit it, drag **QuotaSurf.app** from the **target** folder to **Applications**, and reopen it there.
+
+## Supported tools
+
+Install the tools you use and run their sign-in commands in Terminal. QuotaSurf reads the subscription limits each CLI makes available for your account.
+
+| Tool | Sign in | Quota windows |
+| --- | --- | --- |
+| [Codex](https://developers.openai.com/codex/cli/) | `codex login` | 5-hour, weekly |
+| [Claude Code](https://code.claude.com/docs/en/quickstart) | `claude auth login` | 5-hour, weekly |
+| [OpenCode Go](https://opencode.ai/docs/) | `opencode auth login` | 5-hour, weekly, monthly |
+| [Google Antigravity](https://antigravity.google/docs/getting-started/) | `agy login` | 5-hour and weekly, by model group |
+
+**Missing a provider?** Open **Settings → Providers → Scan for installed tools**, then turn it on. If a check fails, confirm that you can run the CLI in Terminal and that you're signed in to the right account. Some quota interfaces are experimental and may change between CLI versions.
+
+## Make it yours
+
+- **Pin a provider.** Right-click its row to track it in the menu bar, refresh it, or hide it.
+- **Set alerts.** In **Settings → Alerts**, choose a low-quota threshold, get notified when quota returns, or mute individual providers.
+- **Choose a layout.** Switch between dials and compact rows. Hover over a countdown for the local reset time.
+- **Control refreshes.** The default is every 10 minutes. Change it in **Settings → General** or press **⌘R** with the dashboard open. Manual mode checks alerts when you refresh.
+- **Share a snapshot.** Click the share button, review the card, and choose **Copy image**. You decide where to paste it.
+
+## Privacy
+
+QuotaSurf runs the installed CLIs using their existing sign-ins. Those tools contact their respective providers. QuotaSurf stores settings and recent quota snapshots locally and has no analytics service. The share card includes provider and model group names, quota windows, percentages, and the date.
+
+## Development
+
+The native SwiftUI and AppKit interface calls a Rust helper that normalizes each provider’s output. To test the helper or inspect one provider directly, run these commands after building.
+
+```sh
+cargo test --locked
+target/QuotaSurf.app/Contents/MacOS/collector Claude
+```
+
+For a universal build on Apple Silicon, add the Intel target and build both architectures.
+
+```sh
+rustup target add x86_64-apple-darwin
+UNIVERSAL=1 ./build.sh
+```
