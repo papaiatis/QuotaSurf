@@ -4,6 +4,13 @@
 <h1 align="center">QuotaSurf</h1>
 <p align="center"><strong>See how much AI quota you have left and when it resets, right in your Mac’s menu bar.</strong></p>
 <p align="center">Codex · Claude Code · OpenCode Go · Google Antigravity</p>
+
+<p align="center">
+  <a href="https://github.com/papaiatis/QuotaSurf/releases/latest/download/QuotaSurf.dmg"><img src="docs/download.svg" width="320" alt="Download QuotaSurf for macOS (.dmg)"></a>
+  <br>
+  <sub>macOS 14+ · Apple Silicon &amp; Intel · <a href="https://github.com/papaiatis/QuotaSurf/releases/latest">Release notes &amp; checksum</a></sub>
+</p>
+
 <p align="center"><a href="#get-started">Get started</a> · <a href="#supported-tools">Supported tools</a> · <a href="#make-it-yours">Settings</a> · <a href="#privacy">Privacy</a></p>
 
 <p align="center">
@@ -17,7 +24,16 @@ By default, the menu bar shows your lowest remaining percentage. Click the wave 
 
 ## Get started
 
-QuotaSurf currently builds from source on **macOS 14 or later**. You'll need [Xcode](https://developer.apple.com/xcode/), [Rust with Cargo](https://rustup.rs/), and at least one signed-in [provider CLI](#supported-tools). The build script signs the app locally.
+1. [Download the latest DMG](https://github.com/papaiatis/QuotaSurf/releases/latest/download/QuotaSurf.dmg), open it, and drag **QuotaSurf** to **Applications**.
+2. Launch QuotaSurf and click the wave in your menu bar.
+3. QuotaSurf detects [signed-in command-line tools](#supported-tools) automatically. Open **Settings → Providers** to choose which ones to track.
+
+> [!NOTE]
+> The first release is ad hoc signed and has not been notarized by Apple. macOS may block the downloaded app. You can also [build from source](#build-from-source).
+
+## Build from source
+
+You'll need [Xcode](https://developer.apple.com/xcode/), [Rust with Cargo](https://rustup.rs/), and at least one signed-in [provider CLI](#supported-tools). The build script signs the app locally.
 
 ```sh
 git clone https://github.com/papaiatis/QuotaSurf.git
