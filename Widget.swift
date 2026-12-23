@@ -444,7 +444,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     mark.accessibilityDescription = "QuotaSurf"
     button.image = mark
     button.target = self
-    button.action = #selector(toggle)
+    button.action = #selector(clicked)
+    // Keep the default left-click events and add right-click.
+    let leftClick = NSEvent.EventTypeMask(rawValue: UInt64(button.sendAction(on: [])))
+    button.sendAction(on: leftClick.union(.rightMouseUp))
     panel.isOpaque = false
     panel.backgroundColor = .clear
     panel.hasShadow = true
@@ -470,7 +473,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     store.refresh()
     store.updateIcon()
     if !defaults.bool(forKey: "shownQuotaSurf") {
-      DispatchQueue.main.async { if !self.panel.isVisible { self.toggle() } }
+      DispatchQueue.main.async { if !self.panel.isVisible { self.show() } }
       defaults.set(true, forKey: "shownQuotaSurf")
     }
   }
@@ -478,14 +481,31 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
   @objc func reposition() { if panel.isVisible { position() } }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    if !panel.isVisible { toggle() }
+    if !panel.isVisible { show() }
     return true
   }
-  @objc func toggle() {
-    if panel.isVisible {
-      panel.orderOut(nil)
-      return
-    }
+  lazy var menu: NSMenu = {
+    let menu = NSMenu()
+    menu.addItem(withTitle: "Show QuotaSurf", action: #selector(show), keyEquivalent: "").target =
+      self
+    menu.addItem(
+      withTitle: "Quit", action: #selector(NSApplication.terminate), keyEquivalent: ""
+    ).target = NSApp
+    return menu
+  }()
+  @objc func clicked() {
+    if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
+  }
+  func showMenu() {
+    // A status item with a menu opens it on every click, so attach it only while it is open.
+    item.menu = menu
+    item.button?.performClick(nil)
+    item.menu = nil
+  }
+  func toggle() {
+    if panel.isVisible { panel.orderOut(nil) } else { show() }
+  }
+  @objc func show() {
     store.refreshPermission()
     store.wake()
     position()
