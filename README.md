@@ -11,6 +11,8 @@
   <sub>macOS 14+ · Apple Silicon &amp; Intel · <a href="https://github.com/papaiatis/QuotaSurf/releases/latest">Release notes &amp; checksum</a></sub>
 </p>
 
+<p align="center">☕ <strong>QuotaSurf is free. If it helps you, <a href="https://ko-fi.com/papaiatis">buy me a coffee on Ko-fi</a>.</strong></p>
+
 <p align="center"><a href="#get-started">Get started</a> · <a href="#supported-tools">Supported tools</a> · <a href="#make-it-yours">Settings</a> · <a href="#privacy">Privacy</a></p>
 
 <p align="center">
