@@ -4,7 +4,8 @@ import UserNotifications
 let automatic = "Lowest remaining"
 let defaults = UserDefaults.standard
 struct Meter: Codable {
-  let group, window: String
+  let group: String
+  let window: Window
   let left: Double
   let reset: Double?
   var percent: String {
@@ -302,7 +303,8 @@ struct Snapshot: Codable {
     if missing && busy.isEmpty { text += " !" }
     button?.title = text.isEmpty ? "" : " " + text
     button?.toolTip =
-      values.map { "\($0.0) \($0.1.shortGroup) · \($0.1.window) · \($0.1.percent) left" }.joined(
+      values.map { "\($0.0) \($0.1.shortGroup) · \($0.1.window.rawValue) · \($0.1.percent) left" }
+      .joined(
         separator: "\n"
       ).nonempty ?? "QuotaSurf"
   }
@@ -362,7 +364,7 @@ struct Snapshot: Codable {
   func check(_ name: String, previous: [Meter], isFetch: Bool) {
     guard results[name]?.error == nil else { return }
     for row in results[name]?.rows ?? [] where !row.expired {
-      let id = [name, row.group, row.window].joined(separator: "-")
+      let id = [name, row.group, row.window.rawValue].joined(separator: "-")
       let old = previous.first { $0.group == row.group && $0.window == row.window }
       let lowKey = "low-" + id
       let emptyKey = "empty-" + id
@@ -385,18 +387,18 @@ struct Snapshot: Codable {
       let detail = row.group.isEmpty ? name : name + " · " + row.shortGroup
       if renewed, resetAlerts {
         notify(
-          "reset-" + id, title: detail + " · " + row.window + " reset",
+          "reset-" + id, title: detail + " · " + row.window.rawValue + " reset",
           body: row.percent + " available again")
       }
       if alerts, row.left <= 0, !defaults.bool(forKey: emptyKey) {
         notify(
-          emptyKey, title: detail + " · " + row.window + " · 0% left",
+          emptyKey, title: detail + " · " + row.window.rawValue + " · 0% left",
           body: row.reset == nil ? "Quota exhausted" : "Quota exhausted · Resets " + row.resetLabel,
           alsoMark: [lowKey])
       } else if alerts, row.left > 0, row.left <= Double(threshold), !defaults.bool(forKey: lowKey)
       {
         notify(
-          lowKey, title: detail + " · " + row.window + " · " + row.percent + " left",
+          lowKey, title: detail + " · " + row.window.rawValue + " · " + row.percent + " left",
           body: row.reset == nil ? "Low quota" : "Resets " + row.resetLabel)
       }
     }

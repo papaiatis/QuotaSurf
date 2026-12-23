@@ -63,7 +63,7 @@ struct Panel: View {
         .foregroundStyle(
           !upcoming && row.left <= Double(store.threshold)
             ? Color(red: 1, green: 0.72, blue: 0.58) : .white)
-        Text(name + " · " + row.window).font(.system(size: 14, weight: .semibold))
+        Text(name + " · " + row.window.rawValue).font(.system(size: 14, weight: .semibold))
         let group = row.group.isEmpty ? "" : row.shortGroup + " · "
         Text(
           group
@@ -132,7 +132,7 @@ struct Panel: View {
     let fraction = (row?.left ?? 0) / 100
     let low = row != nil && fraction <= Double(store.threshold) / 100
     let blue = dark ? Color(red: 0.62, green: 0.62, blue: 1) : Color.indigo
-    let color = low ? warning : (row?.window == "Weekly" ? blue : mint)
+    let color = low ? warning : (row?.window == .weekly ? blue : mint)
     return VStack(spacing: 0) {
       if store.compact {
         Text(row?.percent ?? "—").font(.system(size: 16, weight: .bold, design: .rounded))
@@ -161,7 +161,7 @@ struct Panel: View {
     }.monospacedDigit().frame(maxWidth: .infinity)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(
-        row.map { $0.window + ", " + $0.percent + " left, resets " + $0.resetLabel }
+        row.map { $0.window.rawValue + ", " + $0.percent + " left, resets " + $0.resetLabel }
           ?? "Quota unavailable"
       )
       .help(
@@ -206,15 +206,18 @@ struct Panel: View {
                 Text(rows.first { $0.group == group }?.shortGroup ?? group).font(.system(size: 12))
                   .foregroundStyle(muted)
               }
-              if let month = rows.first(where: { $0.window == "Monthly" && !$0.expired }) {
+              if rows.contains(where: { $0.group == group && $0.window == .daily }) {
+                Text("Daily · weekly").font(.system(size: 12)).foregroundStyle(muted)
+              }
+              if let month = rows.first(where: { $0.window == .monthly && !$0.expired }) {
                 Text(month.percent + " monthly").font(.system(size: 12, weight: .medium))
                   .foregroundStyle(month.left <= Double(store.threshold) ? warning : muted).help(
                     "Monthly reset: " + month.resetLabel)
               }
             }
           }.frame(width: 158, alignment: .leading)
-          ForEach(["5h", "Weekly"], id: \.self) { key in
-            dial(rows.first { $0.group == group && $0.window == key })
+          ForEach([Window.Place.shortDial, .weeklyDial], id: \.self) { place in
+            dial(rows.first { $0.group == group && $0.window.place == place })
               .opacity(store.results[name]?.error == nil ? 1 : 0.6)
           }
         }
@@ -246,6 +249,13 @@ struct Panel: View {
       Spacer()
     }.padding(20)
   }
+  /// Title of the first dial column, which holds five-hour or daily quotas.
+  var shortTitle: String {
+    let windows = Set(
+      store.enabled.flatMap { store.results[$0.id]?.rows ?? [] }.map(\.window))
+    guard windows.contains(.daily) else { return "5 hours" }
+    return windows.contains(.fiveHour) ? "5h / daily" : "Daily"
+  }
   /// Column titles and provider rows, or the welcome message.
   var list: some View {
     VStack(spacing: 0) {
@@ -254,7 +264,7 @@ struct Panel: View {
       } else {
         HStack(spacing: 4) {
           Text("Quota left").frame(width: 158, alignment: .leading)
-          Text("5 hours").frame(maxWidth: .infinity)
+          Text(shortTitle).frame(maxWidth: .infinity)
           Text("Weekly").frame(maxWidth: .infinity)
         }.font(.system(size: 12, weight: .semibold)).foregroundStyle(muted).frame(height: 34)
         ForEach(store.enabled) { provider in

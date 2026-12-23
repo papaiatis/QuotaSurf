@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">QuotaSurf</h1>
 <p align="center"><strong>See how much AI quota you have left and when it resets, right in your Mac’s menu bar.</strong></p>
-<p align="center">Codex · Claude Code · OpenCode Go · Google Antigravity</p>
+<p align="center">Codex · Claude Code · OpenCode Go · Google Antigravity · Devin</p>
 
 <p align="center">
   <a href="https://github.com/papaiatis/QuotaSurf/releases/latest/download/QuotaSurf.dmg"><img src="docs/download.svg" width="320" alt="Download QuotaSurf for macOS (.dmg)"></a>
@@ -51,6 +51,7 @@ Install the tools you use and run their sign-in commands in Terminal. QuotaSurf 
 | [Claude Code](https://code.claude.com/docs/en/quickstart) | `claude auth login` | 5-hour, weekly |
 | [OpenCode Go](https://opencode.ai/docs/) | `opencode auth login` | 5-hour, weekly, monthly |
 | [Google Antigravity](https://antigravity.google/docs/getting-started/) | `agy login` | 5-hour and weekly, by model group |
+| [Devin](https://docs.devin.ai/cli) (formerly Windsurf) | `devin auth login` | Daily, weekly |
 
 **Missing a provider?** Open **Settings → Providers → Scan for installed tools**, then turn it on. If a check fails, confirm that you can run the CLI in Terminal and that you're signed in to the right account. Some quota interfaces are experimental and may change between CLI versions.
 

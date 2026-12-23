@@ -12,20 +12,23 @@ pub enum Protocol {
     ClaudeStream,
     /// Codex app-server JSON-RPC.
     CodexRpc,
+    /// Devin's terminal UI, see `devin.rs`.
+    DevinTerminal,
 }
 
-/// Declared in display order.
+/// Declared in display order. Must match `Window` in `Providers.swift`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Window {
     FiveHour,
+    Daily,
     Weekly,
     Monthly,
 }
 impl Window {
-    /// The app matches these labels.
     pub fn label(self) -> &'static str {
         match self {
             Self::FiveHour => "5h",
+            Self::Daily => "Daily",
             Self::Weekly => "Weekly",
             Self::Monthly => "Monthly",
         }
@@ -89,6 +92,19 @@ pub const PROVIDERS: &[Provider] = &[
         args: &["usage", "--json"],
         protocol: Protocol::Json,
         parse: antigravity,
+    },
+    Provider {
+        id: "Devin",
+        binary: "devin",
+        args: &[
+            "--process-model",
+            "in-process",
+            // The working folder is a new, empty one.
+            "--respect-workspace-trust",
+            "false",
+        ],
+        protocol: Protocol::DevinTerminal,
+        parse: devin,
     },
 ];
 
@@ -199,6 +215,21 @@ fn antigravity(v: &Value) -> Vec<Meter> {
         .collect()
 }
 
+fn devin(v: &Value) -> Vec<Meter> {
+    [Window::Daily, Window::Weekly]
+        .into_iter()
+        .map(|window| {
+            let w = &v[window.label()];
+            Meter {
+                group: String::new(),
+                window,
+                left: remaining(&w["usedPercent"]),
+                reset: w["resetsAt"].as_i64(),
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -222,6 +253,18 @@ mod tests {
         let (ids, binaries): (Vec<&str>, Vec<&str>) = (rust(|p| p.id), rust(|p| p.binary));
         assert_eq!(field("id"), ids);
         assert_eq!(field("binary"), binaries);
+        let windows: Vec<&str> = swift
+            .lines()
+            .filter_map(|line| line.trim().strip_prefix("case ")?.split('"').nth(1))
+            .collect();
+        let labels = [
+            Window::FiveHour,
+            Window::Daily,
+            Window::Weekly,
+            Window::Monthly,
+        ]
+        .map(Window::label);
+        assert_eq!(windows, labels);
     }
     #[test]
     fn codex_windows_are_identified_by_duration() {
@@ -255,6 +298,17 @@ mod tests {
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0].reset, None);
         assert_eq!(rows[1].reset, Some(1700000000));
+    }
+    #[test]
+    fn devin_has_daily_and_weekly_windows() {
+        let rows = meters(
+            "Devin",
+            json!({"Weekly":{"usedPercent":40,"resetsAt":1700000000},"Daily":{"usedPercent":0,"resetsAt":null}}),
+        );
+        assert_eq!((rows[0].window, rows[0].left), (Window::Daily, Some(100.)));
+        assert_eq!((rows[1].window, rows[1].left), (Window::Weekly, Some(60.)));
+        assert_eq!(rows[1].reset, Some(1700000000));
+        assert!(meters("Devin", json!({})).is_empty());
     }
     #[test]
     fn antigravity_keeps_groups_and_drops_invalid_values() {

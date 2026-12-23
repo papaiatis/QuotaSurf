@@ -40,6 +40,12 @@ struct Provider: Identifiable, Hashable {
       signIn: "agy login",
       guide: "https://antigravity.google/docs/getting-started/",
       bundleID: "com.google.antigravity"),
+    Provider(
+      id: "Devin",
+      binary: "devin",
+      signIn: "devin auth login",
+      guide: "https://docs.devin.ai/cli",
+      bundleID: "com.exafunction.windsurf"),
   ]
 
   /// Path of the installed CLI. Apps opened from Finder get a minimal PATH,
@@ -57,4 +63,23 @@ struct Provider: Identifiable, Hashable {
     }
   }
   static var installed: [Provider] { all.filter { $0.executable != nil } }
+}
+
+/// Quota windows reported by the collector. `cargo test` checks that these match
+/// `src/providers.rs`, so keep one case on each line.
+enum Window: String, Codable {
+  case fiveHour = "5h"
+  case daily = "Daily"
+  case weekly = "Weekly"
+  case monthly = "Monthly"
+
+  /// Where the dashboard shows a window.
+  enum Place { case shortDial, weeklyDial, caption }
+  var place: Place {
+    switch self {
+    case .fiveHour, .daily: .shortDial
+    case .weekly: .weeklyDial
+    case .monthly: .caption
+    }
+  }
 }

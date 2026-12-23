@@ -1,3 +1,4 @@
+mod devin;
 mod providers;
 
 use providers::{Protocol, Provider};
@@ -26,18 +27,29 @@ fn read_usage(provider: &Provider, executable: Option<&str>) -> Result<Value> {
     if let Some(dir) = executable.and_then(|path| Path::new(path).parent()) {
         path = format!("{}:{path}", dir.display());
     }
-    let mut child = Command::new(executable.unwrap_or(provider.binary))
+    let protocol = provider.protocol();
+    let program = Path::new(executable.unwrap_or(provider.binary));
+    let sandbox;
+    let mut command = match protocol {
+        Protocol::DevinTerminal => {
+            sandbox = devin::Sandbox::new()?;
+            sandbox.command(program, provider.args())
+        }
+        _ => {
+            let mut command = Command::new(program);
+            command.args(provider.args()).current_dir(env::temp_dir());
+            command
+        }
+    };
+    let mut child = command
         .env("PATH", path)
-        .current_dir(env::temp_dir())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .args(provider.args())
         .spawn()
         .map_err(|_| format!("Check {} installation", provider.binary))?;
     let input = child.stdin.take().unwrap();
     let output = child.stdout.take().unwrap();
-    let protocol = provider.protocol();
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
         let result = match protocol {
@@ -47,6 +59,7 @@ fn read_usage(provider: &Provider, executable: Option<&str>) -> Result<Value> {
             }
             Protocol::ClaudeStream => read_claude(input, output),
             Protocol::CodexRpc => read_codex(input, output),
+            Protocol::DevinTerminal => devin::read(input, output),
         };
         let _ = tx.send(result.map_err(|e| e.to_string()));
     });
