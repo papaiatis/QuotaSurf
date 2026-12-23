@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="84" viewBox="0 0 480 84" role="img" aria-label="QuotaSurf is free for everyone. Your support keeps it that way. Buy me a coffee">
+  <defs>
+    <linearGradient id="card">
+      <stop stop-color="#401C42"/>
+      <stop offset=".5" stop-color="#85334D"/>
+      <stop offset="1" stop-color="#DB6B4D"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="84" rx="18" fill="url(#card)"/>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="24" y="38" font-size="20" font-weight="700" fill="#fff">Free for everyone</text>
+    <text x="24" y="61" font-size="15" font-weight="500" fill="#fff">Your support keeps it that way</text>
+    <rect x="268" y="20" width="190" height="44" rx="22" fill="#FFDE8C"/>
+    <g fill="none" stroke="#5C2129" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M288 37h15v6a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6z" fill="#5C2129"/>
+      <path d="M303 39h2a3 3 0 0 1 0 6h-2"/>
+      <path d="M287 53h17M292.5 33v-2M298.5 33v-2"/>
+    </g>
+    <text x="317" y="48" font-size="16" font-weight="700" fill="#5C2129">Buy me a coffee</text>
+  </g>
+</svg>
