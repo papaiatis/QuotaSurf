@@ -16,13 +16,13 @@ struct SurfCard: View {
       ForEach(rows.indices, id: \.self) { i in
         let (name, row) = rows[i]
         let tint: Color =
-          row.window == "5h"
+          row.window.place == .shortDial
           ? Color(red: 0.33, green: 0.97, blue: 0.84) : Color(red: 0.74, green: 0.68, blue: 1)
         HStack(spacing: 14) {
           Text(name + (row.group.isEmpty ? "" : " · " + row.shortGroup)).frame(
             width: 212, alignment: .leading
           ).lineLimit(1).minimumScaleFactor(0.7)
-          Text(row.window).foregroundStyle(.white.opacity(0.75)).frame(
+          Text(row.window.rawValue).foregroundStyle(.white.opacity(0.75)).frame(
             width: 78, alignment: .leading)
           Capsule().fill(.white.opacity(0.15)).frame(width: 150, height: 10).overlay(
             alignment: .leading

@@ -6,13 +6,14 @@ struct Preferences: View {
 
   @State private var login = SMAppService.mainApp.status == .enabled
   @State private var loginError = ""
+  @State private var locationErrors = [String: String]()
   @AppStorage("silent") private var silent = false
   @AppStorage("clockTime") private var clockTime = false
   var general: some View {
     Group {
       Section("Menu bar") {
         Picker("Track", selection: $store.pinned) {
-          ForEach([automatic] + store.enabled, id: \.self) { Text($0) }
+          ForEach([automatic] + store.enabled.map(\.id), id: \.self) { Text($0) }
         }
         Picker("Show", selection: $store.display) {
           ForEach(["Percent", "Provider + %", "Icon only"], id: \.self) { Text($0) }
@@ -57,19 +58,42 @@ struct Preferences: View {
       }
     }
   }
+  func chooseLocation(of provider: Provider) {
+    let panel = NSOpenPanel()
+    panel.message = "Choose the folder that contains “\(provider.binary)”"
+    panel.prompt = "Choose"
+    // A folder, not the file: the dialog can replace a link such as /opt/homebrew/bin/codex with
+    // its target, which changes with each CLI update.
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.showsHiddenFiles = true
+    NSApp.activate()
+    let response = panel.runModal()
+    // The dashboard closes when the file dialog takes the keyboard.
+    store.show?()
+    guard response == .OK, let folder = panel.url else { return }
+    let path = folder.appendingPathComponent(provider.binary).path
+    guard CLISearch.isProgram(path) else {
+      locationErrors[provider.id] = "No “\(provider.binary)” command in \(folder.path)"
+      return
+    }
+    locationErrors[provider.id] = nil
+    store.choose(provider, path: path)
+  }
   var connections: some View {
     Section {
-      ForEach(providers, id: \.self) { name in
-        let present = store.installed.contains(name)
-        let active = store.enabled.contains(name)
-        Toggle(isOn: Binding(get: { active }, set: { store.toggle(name, $0) })) {
+      ForEach(Provider.all) { provider in
+        let name = provider.id
+        let present = store.installed.contains(provider)
+        let active = store.enabled.contains(provider)
+        Toggle(isOn: Binding(get: { active }, set: { store.toggle(provider, $0) })) {
           HStack {
-            ProviderIcon(name: name)
+            ProviderIcon(provider: provider)
             VStack(alignment: .leading, spacing: 4) {
               Text(name).fontWeight(.semibold)
               Text(
                 !present
-                  ? "Missing CLI · " + (binaries[name] ?? name)
+                  ? "Missing CLI · " + provider.binary
                   : !active
                     ? "Off"
                     : store.busy.contains(name)
@@ -83,32 +107,37 @@ struct Preferences: View {
           HStack {
             if present {
               Text("Sign in from Terminal").foregroundStyle(.secondary)
-              Text(
-                [
-                  "Claude": "claude auth login", "Codex": "codex login", "Antigravity": "agy login",
-                  "OpenCode": "opencode auth login",
-                ][name] ?? name
-              ).monospaced().textSelection(.enabled)
+              Text(provider.signIn).monospaced().textSelection(.enabled)
             } else {
-              let sites = [
-                "Claude": "https://code.claude.com/docs/en/quickstart",
-                "Codex": "https://developers.openai.com/codex/cli/",
-                "Antigravity": "https://antigravity.google/docs/getting-started/",
-                "OpenCode": "https://opencode.ai/docs/",
-              ]
-              if let site = sites[name], let url = URL(string: site) {
+              if let url = URL(string: provider.guide) {
                 Link("Installation guide ↗", destination: url)
               }
             }
             Spacer()
-            if present { Button("Retry") { store.fetch(name) } }
+            if present {
+              Button("Retry") { store.fetch(provider) }
+            } else {
+              Button("Choose location…") { chooseLocation(of: provider) }
+            }
+          }.font(.callout)
+        }
+        if !present, let error = locationErrors[provider.id] {
+          Text(error).font(.callout).foregroundStyle(.red)
+        }
+        if let path = provider.chosenPath {
+          HStack {
+            Text(path).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).help(path)
+            Spacer()
+            Button("Find automatically") { store.choose(provider, path: nil) }
           }.font(.callout)
         }
       }
-      Button("Scan for installed tools") {
-        store.installed = providers.filter { executable($0) != nil }
-        store.refresh()
-      }
+      Button(store.scanning ? "Scanning…" : "Scan for installed tools") {
+        Task {
+          await store.scan()
+          store.refresh()
+        }
+      }.disabled(store.scanning)
     } header: {
       Text("Provider connections")
     } footer: {
@@ -150,7 +179,7 @@ struct Preferences: View {
       }
       .onAppear { store.refreshPermission() }
       Section("Allow alerts from") {
-        ForEach(store.enabled, id: \.self) { name in
+        ForEach(store.enabled.map(\.id), id: \.self) { name in
           Toggle(
             name,
             isOn: Binding(

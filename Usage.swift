@@ -1,25 +1,11 @@
 import SwiftUI
 import UserNotifications
 
-let providers = ["Codex", "Claude", "OpenCode", "Antigravity"]
-let binaries = ["Codex": "codex", "Claude": "claude", "OpenCode": "opencode", "Antigravity": "agy"]
 let automatic = "Lowest remaining"
-func executable(_ name: String) -> String? {
-  let home = FileManager.default.homeDirectoryForCurrentUser.path
-  let dirs =
-    [
-      "/opt/homebrew/bin", "/usr/local/bin", home + "/.local/bin", home + "/.opencode/bin",
-      home + "/.npm-global/bin", home + "/.bun/bin", home + "/.volta/bin", home + "/Library/pnpm",
-      home + "/.cargo/bin",
-    ] + (ProcessInfo.processInfo.environment["PATH"] ?? "").components(separatedBy: ":")
-  guard let bin = binaries[name] else { return nil }
-  return dirs.filter { $0.hasPrefix("/") }.map { $0 + "/" + bin }.first {
-    FileManager.default.isExecutableFile(atPath: $0)
-  }
-}
 let defaults = UserDefaults.standard
 struct Meter: Codable {
-  let group, window: String
+  let group: String
+  let window: Window
   let left: Double
   let reset: Double?
   var percent: String {
@@ -40,11 +26,15 @@ struct ResultSet: Decodable {
   var rows: [Meter]?
   var error: String?
 }
-func query(_ provider: String, path: String) -> ResultSet {
+func query(_ provider: Provider, path: String, folders: [String]) -> ResultSet {
   let task = Process()
   task.executableURL = Bundle.main.executableURL!.deletingLastPathComponent()
     .appendingPathComponent("collector")
-  task.arguments = [provider, path]
+  task.arguments = [provider.id, path]
+  // CLIs from version managers may need other programs from the same PATH, such as node.
+  task.environment = ProcessInfo.processInfo.environment.merging([
+    "PATH": folders.joined(separator: ":")
+  ]) { $1 }
   let pipe = Pipe()
   task.standardOutput = pipe
   do {
@@ -88,7 +78,7 @@ struct Snapshot: Codable {
   let date: Date
 }
 @MainActor final class Store: ObservableObject {
-  @Published var installed = providers.filter { executable($0) != nil }
+  @Published var installed = Provider.installed
   @Published var results = [String: ResultSet]()
   @Published var stamps = [String: Date]()
   @Published var busy = Set<String>()
@@ -96,7 +86,8 @@ struct Snapshot: Codable {
   @Published var denied = false
   @Published var bannersDisabled = false
   @Published var testStatus = ""
-  @Published var enabled = [String]()
+  @Published var enabled = [Provider]()
+  @Published var scanning = false
   @Published var interval = defaults.integer(forKey: "minutes") {
     didSet {
       defaults.set(interval, forKey: "minutes")
@@ -153,7 +144,15 @@ struct Snapshot: Codable {
       checkAll()
     }
   }
+  /// Natural height of the dashboard's quota list.
+  @Published var listHeight: CGFloat = 0 {
+    didSet {
+      // Resizing during layout is not allowed, so wait for it to finish.
+      if listHeight != oldValue { Task { resize?() } }
+    }
+  }
   var resize: (() -> Void)?
+  var show: (() -> Void)?
   var timer: Timer?
   var expiry: Timer?
   weak var button: NSStatusBarButton?
@@ -162,7 +161,7 @@ struct Snapshot: Codable {
   var retryAfter = [String: Date]()
   var permission = false
   var incoming: [(String, Meter)] {
-    enabled.flatMap { name -> [(String, Meter)] in
+    enabled.map(\.id).flatMap { name -> [(String, Meter)] in
       guard results[name]?.error == nil else { return [] }
       return (results[name]?.rows ?? []).filter { !$0.expired }.map { (name, $0) }
     }
@@ -172,14 +171,9 @@ struct Snapshot: Codable {
       theme == "System" ? nil : NSAppearance(named: theme == "Dark" ? .darkAqua : .aqua)
   }
   init() {
-    enabled = providers.filter { name in
-      if defaults.object(forKey: "hide" + name) != nil {
-        return !defaults.bool(forKey: "hide" + name)
-      }
-      return executable(name) != nil
-    }
-    if !enabled.contains(pinned) { pinned = automatic }
-    for name in enabled {
+    enabled = Provider.all.filter(wanted)
+    if !enabled.contains(where: { $0.id == pinned }) { pinned = automatic }
+    for name in enabled.map(\.id) {
       guard let data = defaults.data(forKey: "cache" + name),
         let cache = try? JSONDecoder().decode(Snapshot.self, from: data),
         (0...3600).contains(-cache.date.timeIntervalSinceNow)
@@ -190,6 +184,33 @@ struct Snapshot: Codable {
       results[name] = ResultSet(rows: cache.rows, error: "Cached")
       stamps[name] = cache.date
     }
+  }
+  /// The user's choice, or whether the CLI is installed if there is none yet.
+  private func wanted(_ provider: Provider) -> Bool {
+    let key = "hide" + provider.id
+    if defaults.object(forKey: key) != nil { return !defaults.bool(forKey: key) }
+    return provider.executable != nil
+  }
+  /// Searches again with the login shell's PATH, and checks the tools that this finds.
+  func scan() async {
+    guard !scanning else { return }
+    scanning = true
+    await CLISearch.readShellPath()
+    scanning = false
+    updateInstalled()
+  }
+  func updateInstalled() {
+    let known = installed
+    installed = Provider.installed
+    enabled = Provider.all.filter { enabled.contains($0) || wanted($0) }
+    for provider in enabled where !known.contains(provider) { fetch(provider) }
+    resize?()
+  }
+  /// Uses the CLI at `path`, or the automatic search if it is nil.
+  func choose(_ provider: Provider, path: String?) {
+    provider.chosenPath = path
+    installed = Provider.installed
+    toggle(provider, path != nil || enabled.contains(provider))
   }
   func schedule() {
     retryAfter.removeAll()
@@ -216,18 +237,19 @@ struct Snapshot: Codable {
         guard let self else { return }
         self.updateIcon()
         if self.interval > 0 {
-          for name in self.enabled
-          where self.results[name]?.rows?.contains(where: { $0.expired }) == true {
-            self.fetch(name)
+          for provider in self.enabled
+          where self.results[provider.id]?.rows?.contains(where: { $0.expired }) == true {
+            self.fetch(provider)
           }
         }
         self.scheduleExpiry()
       }
     }
   }
-  func toggle(_ name: String, _ on: Bool) {
+  func toggle(_ provider: Provider, _ on: Bool) {
+    let name = provider.id
     defaults.set(!on, forKey: "hide" + name)
-    enabled = providers.filter { $0 == name ? on : enabled.contains($0) }
+    enabled = Provider.all.filter { $0 == provider ? on : enabled.contains($0) }
     results[name] = nil
     stamps[name] = nil
     defaults.removeObject(forKey: "cache" + name)
@@ -235,39 +257,42 @@ struct Snapshot: Codable {
     retryAfter[name] = nil
     failures[name] = nil
     if !on && pinned == name { pinned = automatic }
-    if on { fetch(name) }
+    if on { fetch(provider) }
     scheduleExpiry()
     updateIcon()
     resize?()
   }
   func refresh(force: Bool = true) {
-    for name in enabled {
-      if !force && (retryAfter[name] ?? .distantPast) > Date() { continue }
-      fetch(name)
+    for provider in enabled {
+      if !force && (retryAfter[provider.id] ?? .distantPast) > Date() { continue }
+      fetch(provider)
     }
   }
   func wake() {
     updateIcon()
     guard interval > 0 else { return }
-    for name in enabled {
+    for provider in enabled {
+      let name = provider.id
       guard (retryAfter[name] ?? .distantPast) <= Date() else { continue }
       if -(stamps[name] ?? .distantPast).timeIntervalSinceNow >= Double(interval * 60)
         || results[name]?.rows?.contains(where: { $0.expired }) == true
       {
-        fetch(name)
+        fetch(provider)
       }
     }
   }
-  func fetch(_ name: String) {
-    guard enabled.contains(name), busy.insert(name).inserted else { return }
-    let path = executable(name)
+  func fetch(_ provider: Provider) {
+    let name = provider.id
+    guard enabled.contains(provider), busy.insert(name).inserted else { return }
+    let path = provider.executable
+    let folders = CLISearch.folders
     Task {
       let value = await Task.detached(priority: .utility) {
-        if let path { return query(name, path: path) }
-        return ResultSet(error: "Install the " + (binaries[name] ?? name) + " CLI")
+        if let path { return query(provider, path: path, folders: folders) }
+        return ResultSet(error: "Install the " + provider.binary + " CLI")
       }.value
       busy.remove(name)
-      guard enabled.contains(name) else { return }
+      guard enabled.contains(provider) else { return }
       if let rows = value.rows {
         let previous = results[name]?.rows ?? []
         results[name] = value
@@ -299,7 +324,7 @@ struct Snapshot: Codable {
   func updateIcon() {
     let values = incoming.filter { pinned == automatic || pinned == $0.0 }
     let low = values.min { $0.1.left < $1.1.left }
-    let missing = enabled.contains {
+    let missing = enabled.map(\.id).contains {
       results[$0]?.error != nil || results[$0]?.rows?.contains(where: { $0.expired }) == true
     }
     var text = low?.1.percent ?? (busy.isEmpty ? "—" : "…")
@@ -308,7 +333,8 @@ struct Snapshot: Codable {
     if missing && busy.isEmpty { text += " !" }
     button?.title = text.isEmpty ? "" : " " + text
     button?.toolTip =
-      values.map { "\($0.0) \($0.1.shortGroup) · \($0.1.window) · \($0.1.percent) left" }.joined(
+      values.map { "\($0.0) \($0.1.shortGroup) · \($0.1.window.rawValue) · \($0.1.percent) left" }
+      .joined(
         separator: "\n"
       ).nonempty ?? "QuotaSurf"
   }
@@ -362,13 +388,13 @@ struct Snapshot: Codable {
     }
   }
   func checkAll() {
-    for name in enabled { check(name, previous: [], isFetch: false) }
+    for provider in enabled { check(provider.id, previous: [], isFetch: false) }
     updateIcon()
   }
   func check(_ name: String, previous: [Meter], isFetch: Bool) {
     guard results[name]?.error == nil else { return }
     for row in results[name]?.rows ?? [] where !row.expired {
-      let id = [name, row.group, row.window].joined(separator: "-")
+      let id = [name, row.group, row.window.rawValue].joined(separator: "-")
       let old = previous.first { $0.group == row.group && $0.window == row.window }
       let lowKey = "low-" + id
       let emptyKey = "empty-" + id
@@ -391,18 +417,18 @@ struct Snapshot: Codable {
       let detail = row.group.isEmpty ? name : name + " · " + row.shortGroup
       if renewed, resetAlerts {
         notify(
-          "reset-" + id, title: detail + " · " + row.window + " reset",
+          "reset-" + id, title: detail + " · " + row.window.rawValue + " reset",
           body: row.percent + " available again")
       }
       if alerts, row.left <= 0, !defaults.bool(forKey: emptyKey) {
         notify(
-          emptyKey, title: detail + " · " + row.window + " · 0% left",
+          emptyKey, title: detail + " · " + row.window.rawValue + " · 0% left",
           body: row.reset == nil ? "Quota exhausted" : "Quota exhausted · Resets " + row.resetLabel,
           alsoMark: [lowKey])
       } else if alerts, row.left > 0, row.left <= Double(threshold), !defaults.bool(forKey: lowKey)
       {
         notify(
-          lowKey, title: detail + " · " + row.window + " · " + row.percent + " left",
+          lowKey, title: detail + " · " + row.window.rawValue + " · " + row.percent + " left",
           body: row.reset == nil ? "Low quota" : "Resets " + row.resetLabel)
       }
     }

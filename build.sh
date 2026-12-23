@@ -2,6 +2,9 @@
 set -eu
 cd "$(dirname "$0")"
 export MACOSX_DEPLOYMENT_TARGET=14.0
+# Raise both for a release.
+version=0.3.0
+build=4
 
 app="target/QuotaSurf.app"
 resources="$app/Contents/Resources"
@@ -45,7 +48,7 @@ JSON
 else
   iconutil -c icns "$icons" -o "$resources/QuotaSurf.icns"
 fi
-sources=(Widget.swift Usage.swift Preferences.swift Share.swift)
+sources=(Widget.swift Providers.swift CLISearch.swift Usage.swift Preferences.swift Share.swift)
 if [[ "${UNIVERSAL:-0}" == 1 ]]; then
   for arch in arm64 x86_64; do
     rustarch="$arch"
@@ -60,6 +63,8 @@ else
   cp target/release/ai-usage-widget "$app/Contents/MacOS/collector"
   swiftc -O -whole-module-optimization -parse-as-library "${sources[@]}" -o "$app/Contents/MacOS/QuotaSurf"
 fi
+cp LICENSE "$resources/LICENSE.txt"
+scripts/notices.sh "$resources"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -71,8 +76,8 @@ ${icon_name_plist}
 <key>CFBundleExecutable</key><string>QuotaSurf</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
-<key>CFBundleVersion</key><string>3</string>
-<key>CFBundleShortVersionString</key><string>0.2.1</string>
+<key>CFBundleVersion</key><string>${build}</string>
+<key>CFBundleShortVersionString</key><string>${version}</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST

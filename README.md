@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">QuotaSurf</h1>
 <p align="center"><strong>See how much AI quota you have left and when it resets, right in your Mac’s menu bar.</strong></p>
-<p align="center">Codex · Claude Code · OpenCode Go · Google Antigravity</p>
+<p align="center">Claude Code · Codex · Antigravity · <a href="#supported-tools">and more</a></p>
 
 <p align="center">
   <a href="https://github.com/papaiatis/QuotaSurf/releases/latest/download/QuotaSurf.dmg"><img src="docs/download.svg" width="320" alt="Download QuotaSurf for macOS (.dmg)"></a>
@@ -28,19 +28,6 @@ By default, the menu bar shows your lowest remaining percentage. Click the wave 
 2. Launch QuotaSurf and click the wave in your menu bar.
 3. QuotaSurf detects [signed-in command-line tools](#supported-tools) automatically. Open **Settings → Providers** to choose which ones to track.
 
-## Build from source
-
-You'll need [Xcode](https://developer.apple.com/xcode/), [Rust with Cargo](https://rustup.rs/), and at least one signed-in [provider CLI](#supported-tools). The build script signs the app locally.
-
-```sh
-git clone https://github.com/papaiatis/QuotaSurf.git
-cd QuotaSurf
-./build.sh
-open target/QuotaSurf.app
-```
-
-Look for the wave in your menu bar. QuotaSurf detects installed tools and checks them in parallel. To keep the app, quit it, drag **QuotaSurf.app** from the **target** folder to **Applications**, and reopen it there.
-
 ## Supported tools
 
 Install the tools you use and run their sign-in commands in Terminal. QuotaSurf reads the subscription limits each CLI makes available for your account.
@@ -51,33 +38,31 @@ Install the tools you use and run their sign-in commands in Terminal. QuotaSurf 
 | [Claude Code](https://code.claude.com/docs/en/quickstart) | `claude auth login` | 5-hour, weekly |
 | [OpenCode Go](https://opencode.ai/docs/) | `opencode auth login` | 5-hour, weekly, monthly |
 | [Google Antigravity](https://antigravity.google/docs/getting-started/) | `agy login` | 5-hour and weekly, by model group |
+| [Devin](https://docs.devin.ai/cli) (formerly Windsurf) | `devin auth login` | Daily, weekly |
 
-**Missing a provider?** Open **Settings → Providers → Scan for installed tools**, then turn it on. If a check fails, confirm that you can run the CLI in Terminal and that you're signed in to the right account. Some quota interfaces are experimental and may change between CLI versions.
+**Missing a provider?** Open **Settings → Providers → Scan for installed tools**, then turn it on. QuotaSurf searches common install folders and the `PATH` of your login shell, so it also finds tools from version managers such as nvm, fnm, mise and asdf. If it still misses one, click **Choose location…** next to the provider and select the folder that contains the tool. If a check fails, confirm that you can run the CLI in Terminal and that you're signed in to the right account. Some quota interfaces are experimental and may change between CLI versions. Devin has no quota command, so QuotaSurf reads its `/usage` screen in the background. That check takes a few seconds longer.
 
 ## Make it yours
 
 - **Pin a provider.** Right-click its row to track it in the menu bar, refresh it, or hide it.
 - **Set alerts.** In **Settings → Alerts**, choose a low-quota threshold, get notified when quota returns, or mute individual providers.
+- **Use the menu bar icon.** Click the wave to open the dashboard, or right-click it for **Show QuotaSurf** and **Quit**.
 - **Choose a layout.** Switch between dials and compact rows. Hover over a countdown for the local reset time.
 - **Control refreshes.** The default is every 10 minutes. Change it in **Settings → General** or press **⌘R** with the dashboard open. Manual mode checks alerts when you refresh.
 - **Share a snapshot.** Click the share button, review the card, and choose **Copy image**. You decide where to paste it.
 
 ## Privacy
 
-QuotaSurf runs the installed CLIs using their existing sign-ins. Those tools contact their respective providers. QuotaSurf stores settings and recent quota snapshots locally and has no analytics service. The share card includes provider and model group names, quota windows, percentages, and the date.
+QuotaSurf runs the installed CLIs using their existing sign-ins. To find them, it may start your login shell and read its `PATH`. Those tools contact their respective providers. QuotaSurf stores settings and recent quota snapshots locally and has no analytics service. The share card includes provider and model group names, quota windows, percentages, and the date.
 
-## Development
+## Contributing
 
-The native SwiftUI and AppKit interface calls a Rust helper that normalizes each provider’s output. To test the helper or inspect one provider directly, run these commands after building.
+Want to build QuotaSurf or add a provider? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-```sh
-cargo test --locked
-target/QuotaSurf.app/Contents/MacOS/collector Claude
-```
+## License
 
-For a universal build on Apple Silicon, add the Intel target and build both architectures.
+QuotaSurf is source available under the [MIT License with the Commons Clause](LICENSE). You can use it at home or at work, change it, and share it. You can’t sell it, or sell a product or service whose value comes mostly from it.
 
-```sh
-rustup target add x86_64-apple-darwin
-UNIVERSAL=1 ./build.sh
-```
+The app includes open source Rust libraries. Their license notices are in **QuotaSurf.app/Contents/Resources**.
+
+QuotaSurf is an independent project. It isn’t affiliated with or endorsed by the companies whose tools it supports.

@@ -2,28 +2,30 @@ import SwiftUI
 import UserNotifications
 
 struct ProviderIcon: View {
-  let name: String
-  static let icons: [String: NSImage] = {
-    let ids = [
-      "Codex": "com.openai.codex", "Claude": "com.anthropic.claudefordesktop",
-      "OpenCode": "ai.opencode.desktop", "Antigravity": "com.google.antigravity",
-    ]
-    return ids.compactMapValues { id in
-      guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else {
-        return nil
+  let provider: Provider
+  static let icons: [String: NSImage] = Dictionary(
+    uniqueKeysWithValues: Provider.all.compactMap { provider in
+      NSWorkspace.shared.urlForApplication(withBundleIdentifier: provider.bundleID).map {
+        (provider.id, NSWorkspace.shared.icon(forFile: $0.path))
       }
-      return NSWorkspace.shared.icon(forFile: url.path)
-    }
-  }()
+    })
   @ViewBuilder var body: some View {
-    if let icon = Self.icons[name] {
+    if let icon = Self.icons[provider.id] {
       Image(nsImage: icon).resizable().interpolation(.high).frame(width: 40, height: 40)
     } else {
-      Text(String(name.prefix(2))).font(.title2.bold()).frame(width: 40, height: 40)
+      Text(String(provider.id.prefix(2))).font(.title2.bold()).frame(width: 40, height: 40)
     }
   }
 }
 struct Panel: View {
+  static let header: CGFloat = 56
+  static let spotlight: CGFloat = 118
+  static let footer: CGFloat = 38
+  static let divider: CGFloat = 1
+  /// Dashboard height around the quota list.
+  static func chrome(spotlight shown: Bool) -> CGFloat {
+    header + (shown ? spotlight : 0) + divider + footer
+  }
   @ObservedObject var store: Store
   @AppStorage("clockTime") var clockTime = false
   @State var copied = false
@@ -61,7 +63,7 @@ struct Panel: View {
         .foregroundStyle(
           !upcoming && row.left <= Double(store.threshold)
             ? Color(red: 1, green: 0.72, blue: 0.58) : .white)
-        Text(name + " · " + row.window).font(.system(size: 14, weight: .semibold))
+        Text(name + " · " + row.window.rawValue).font(.system(size: 14, weight: .semibold))
         let group = row.group.isEmpty ? "" : row.shortGroup + " · "
         Text(
           group
@@ -73,7 +75,7 @@ struct Panel: View {
         Text(store.busy.isEmpty ? (upcoming ? "No scheduled reset" : "No quota data") : "Checking…")
       }
     }.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 13).frame(
-      maxWidth: .infinity, minHeight: 118, alignment: .leading
+      maxWidth: .infinity, minHeight: Self.spotlight, maxHeight: Self.spotlight, alignment: .leading
     ).foregroundStyle(.white)
       .background {
         Canvas { context, size in
@@ -130,7 +132,7 @@ struct Panel: View {
     let fraction = (row?.left ?? 0) / 100
     let low = row != nil && fraction <= Double(store.threshold) / 100
     let blue = dark ? Color(red: 0.62, green: 0.62, blue: 1) : Color.indigo
-    let color = low ? warning : (row?.window == "Weekly" ? blue : mint)
+    let color = low ? warning : (row?.window == .weekly ? blue : mint)
     return VStack(spacing: 0) {
       if store.compact {
         Text(row?.percent ?? "—").font(.system(size: 16, weight: .bold, design: .rounded))
@@ -159,13 +161,14 @@ struct Panel: View {
     }.monospacedDigit().frame(maxWidth: .infinity)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(
-        row.map { $0.window + ", " + $0.percent + " left, resets " + $0.resetLabel }
+        row.map { $0.window.rawValue + ", " + $0.percent + " left, resets " + $0.resetLabel }
           ?? "Quota unavailable"
       )
       .help(
         row.flatMap { $0.reset == nil ? nil : "Resets " + $0.resetLabel } ?? "No reset scheduled")
   }
-  func provider(_ name: String) -> some View {
+  func row(_ provider: Provider) -> some View {
+    let name = provider.id
     let rows = store.results[name]?.rows ?? []
     let groups = rows.map(\.group).reduce(into: [String]()) {
       if !$0.contains($1) { $0.append($1) }
@@ -178,50 +181,53 @@ struct Panel: View {
               + " · " + error
           ).font(.caption).foregroundStyle(warning)
           Spacer()
-          if !store.busy.contains(name) { Button("Retry") { store.fetch(name) } }
+          if !store.busy.contains(name) { Button("Retry") { store.fetch(provider) } }
         }
       }
       if groups.isEmpty {
         HStack {
-          ProviderIcon(name: name)
+          ProviderIcon(provider: provider)
           VStack(alignment: .leading) {
             Text(name).bold()
             Text(store.results[name]?.error ?? "Checking…").font(.caption)
           }
           Spacer()
-          if !store.busy.contains(name) { Button("Retry") { store.fetch(name) } }
+          if !store.busy.contains(name) { Button("Retry") { store.fetch(provider) } }
         }.frame(height: 60)
       }
       ForEach(groups, id: \.self) { group in
         HStack(spacing: 4) {
           HStack(spacing: 9) {
-            ProviderIcon(name: name)
+            ProviderIcon(provider: provider)
             VStack(alignment: .leading, spacing: 4) {
-              Text(name == "OpenCode" ? "OpenCode Go" : name).font(
+              Text(provider.plan ?? name).font(
                 .system(size: 14, weight: .semibold))
               if !group.isEmpty {
                 Text(rows.first { $0.group == group }?.shortGroup ?? group).font(.system(size: 12))
                   .foregroundStyle(muted)
               }
-              if let month = rows.first(where: { $0.window == "Monthly" && !$0.expired }) {
+              if rows.contains(where: { $0.group == group && $0.window == .daily }) {
+                Text("Daily · weekly").font(.system(size: 12)).foregroundStyle(muted)
+              }
+              if let month = rows.first(where: { $0.window == .monthly && !$0.expired }) {
                 Text(month.percent + " monthly").font(.system(size: 12, weight: .medium))
                   .foregroundStyle(month.left <= Double(store.threshold) ? warning : muted).help(
                     "Monthly reset: " + month.resetLabel)
               }
             }
           }.frame(width: 158, alignment: .leading)
-          ForEach(["5h", "Weekly"], id: \.self) { key in
-            dial(rows.first { $0.group == group && $0.window == key })
+          ForEach([Window.Place.shortDial, .weeklyDial], id: \.self) { place in
+            dial(rows.first { $0.group == group && $0.window.place == place })
               .opacity(store.results[name]?.error == nil ? 1 : 0.6)
           }
         }
       }
     }.padding(.vertical, store.compact ? 7 : 9).contextMenu {
-      Button("Refresh " + name) { store.fetch(name) }.disabled(store.busy.contains(name))
+      Button("Refresh " + name) { store.fetch(provider) }.disabled(store.busy.contains(name))
       Button(store.pinned == name ? "Track lowest remaining" : "Track " + name + " in menu bar") {
         store.pinned = store.pinned == name ? automatic : name
       }
-      Button("Hide " + name) { store.toggle(name, false) }
+      Button("Hide " + name) { store.toggle(provider, false) }
     }
   }
   var sharePreview: some View {
@@ -243,10 +249,62 @@ struct Panel: View {
       Spacer()
     }.padding(20)
   }
-  var body: some View {
-    GeometryReader { area in content(availableHeight: area.size.height) }
+  /// Title of the first dial column, which holds five-hour or daily quotas.
+  var shortTitle: String {
+    let windows = Set(
+      store.enabled.flatMap { store.results[$0.id]?.rows ?? [] }.map(\.window))
+    guard windows.contains(.daily) else { return "5 hours" }
+    return windows.contains(.fiveHour) ? "5h / daily" : "Daily"
   }
-  func content(availableHeight: CGFloat) -> some View {
+  /// Column titles and provider rows, or the welcome message.
+  var list: some View {
+    VStack(spacing: 0) {
+      if store.enabled.isEmpty {
+        welcome
+      } else {
+        HStack(spacing: 4) {
+          Text("Quota left").frame(width: 158, alignment: .leading)
+          Text(shortTitle).frame(maxWidth: .infinity)
+          Text("Weekly").frame(maxWidth: .infinity)
+        }.font(.system(size: 12, weight: .semibold)).foregroundStyle(muted).frame(height: 34)
+        ForEach(store.enabled) { provider in
+          if provider != store.enabled.first { Divider() }
+          row(provider)
+        }
+      }
+    }.padding(.horizontal, 20)
+  }
+  var welcome: some View {
+    VStack(spacing: 12) {
+      HStack(spacing: -3) {
+        ForEach(Provider.all) { ProviderIcon(provider: $0) }
+      }
+      Text("See your AI limits at a glance").font(.title2.bold())
+      Text(
+        "Connect a signed-in command-line tool to see how much quota is left and when it resets."
+      ).multilineTextAlignment(.center).foregroundStyle(muted)
+      Button("Choose providers") {
+        store.section = "Providers"
+        store.settings = true
+      }.buttonStyle(.borderedProminent).tint(mint).controlSize(.large)
+    }.padding(.vertical, 54)
+  }
+  /// Reports the list's natural height so the window can fit it. If the screen is too short,
+  /// the list shrinks instead of scrolling.
+  var fittedList: some View {
+    GeometryReader { area in
+      let scale = min(1, max(0.1, area.size.height / max(1, store.listHeight)))
+      list.fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          store.listHeight = $0
+        }
+        .frame(width: area.size.width / scale)
+        .scaleEffect(scale, anchor: .topLeading)
+    }
+  }
+  var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
         HStack(spacing: 7) {
@@ -290,45 +348,16 @@ struct Panel: View {
           }
         }.help(settings || sharing ? "Done" : "Settings")
       }.buttonStyle(.plain).font(.system(size: 16, weight: .medium)).padding(.horizontal, 20).frame(
-        height: 56)
+        height: Self.header)
       if sharing {
         sharePreview
       } else if settings {
         Preferences(store: store).tint(mint)
       } else {
         TimelineView(.everyMinute) { _ in
-          if !store.enabled.isEmpty {
-            if availableHeight >= 460 { spotlight }
-            HStack(spacing: 4) {
-              Text("Quota left").frame(width: 158, alignment: .leading)
-              Text("5 hours").frame(maxWidth: .infinity)
-              Text("Weekly").frame(maxWidth: .infinity)
-            }.font(.system(size: 12, weight: .semibold)).foregroundStyle(muted).padding(
-              .horizontal, 20
-            ).frame(height: 34)
-          }
-          ScrollView {
-            VStack(spacing: 0) {
-              ForEach(store.enabled, id: \.self) { name in
-                if name != store.enabled.first { Divider() }
-                provider(name)
-              }
-              if store.enabled.isEmpty {
-                VStack(spacing: 12) {
-                  HStack(spacing: -3) {
-                    ForEach(providers, id: \.self) { ProviderIcon(name: $0) }
-                  }
-                  Text("See your AI limits at a glance").font(.title2.bold())
-                  Text(
-                    "Connect a signed-in command-line tool to see how much quota is left and when it resets."
-                  ).multilineTextAlignment(.center).foregroundStyle(muted)
-                  Button("Choose providers") {
-                    store.section = "Providers"
-                    store.settings = true
-                  }.buttonStyle(.borderedProminent).tint(mint).controlSize(.large)
-                }.padding(.vertical, 54)
-              }
-            }.padding(.horizontal, 20)
+          VStack(spacing: 0) {
+            if !store.enabled.isEmpty { spotlight }
+            fittedList
           }
         }
       }
@@ -338,7 +367,7 @@ struct Panel: View {
           Text(
             "QuotaSurf · "
               + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-                ?? "0.2.1"))
+                ?? "development"))
         } else if !store.busy.isEmpty {
           ProgressView().controlSize(.small)
           Text("Refreshing…")
@@ -360,7 +389,7 @@ struct Panel: View {
         Divider().frame(height: 12)
         Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain).keyboardShortcut("q")
       }.font(.system(size: 12, weight: .medium)).foregroundStyle(muted).padding(.horizontal, 20)
-        .frame(height: 38)
+        .frame(height: Self.footer)
     }.foregroundStyle(ink).frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(
         dark
@@ -425,7 +454,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     mark.accessibilityDescription = "QuotaSurf"
     button.image = mark
     button.target = self
-    button.action = #selector(toggle)
+    button.action = #selector(clicked)
+    // Keep the default left-click events and add right-click.
+    let leftClick = NSEvent.EventTypeMask(rawValue: UInt64(button.sendAction(on: [])))
+    button.sendAction(on: leftClick.union(.rightMouseUp))
     panel.isOpaque = false
     panel.backgroundColor = .clear
     panel.hasShadow = true
@@ -442,6 +474,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     NotificationCenter.default.addObserver(
       self, selector: #selector(reposition),
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    store.show = { [weak self] in self?.show() }
     store.schedule()
     if store.alerts || store.resetAlerts {
       store.authorize()
@@ -449,9 +482,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
       store.refreshPermission()
     }
     store.refresh()
+    if store.installed.count < Provider.all.count { Task { await store.scan() } }
     store.updateIcon()
     if !defaults.bool(forKey: "shownQuotaSurf") {
-      DispatchQueue.main.async { if !self.panel.isVisible { self.toggle() } }
+      DispatchQueue.main.async { if !self.panel.isVisible { self.show() } }
       defaults.set(true, forKey: "shownQuotaSurf")
     }
   }
@@ -459,16 +493,36 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
   @objc func reposition() { if panel.isVisible { position() } }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    if !panel.isVisible { toggle() }
+    if !panel.isVisible { show() }
     return true
   }
-  @objc func toggle() {
-    if panel.isVisible {
-      panel.orderOut(nil)
-      return
-    }
+  lazy var menu: NSMenu = {
+    let menu = NSMenu()
+    menu.addItem(withTitle: "Show QuotaSurf", action: #selector(show), keyEquivalent: "").target =
+      self
+    menu.addItem(
+      withTitle: "Quit", action: #selector(NSApplication.terminate), keyEquivalent: ""
+    ).target = NSApp
+    return menu
+  }()
+  @objc func clicked() {
+    if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { toggle() }
+  }
+  func showMenu() {
+    // A status item with a menu opens it on every click, so attach it only while it is open.
+    item.menu = menu
+    item.button?.performClick(nil)
+    item.menu = nil
+  }
+  func toggle() {
+    if panel.isVisible { panel.orderOut(nil) } else { show() }
+  }
+  @objc func show() {
     store.refreshPermission()
     store.wake()
+    position()
+    // Lay out once so the list height is known before the window appears.
+    panel.contentView?.layoutSubtreeIfNeeded()
     position()
     panel.makeKeyAndOrderFront(nil)
   }
@@ -483,11 +537,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     let visible = screen.visibleFrame.insetBy(dx: 8, dy: 8)
     let top = min(visible.maxY, screen.frame.maxY - NSStatusBar.system.thickness - 6)
     let width = min(410, visible.width)
-    let rows = store.enabled.reduce(0) { total, name in
-      total + max(1, Set((store.results[name]?.rows ?? []).map { $0.group }).count)
-    }
-    let ideal = store.settings ? 650 : max(465, 254 + rows * (store.compact ? 68 : 94))
-    let height = min(CGFloat(ideal), top - visible.minY)
+    let ideal =
+      store.settings
+      ? 650 : max(465, Panel.chrome(spotlight: !store.enabled.isEmpty) + store.listHeight)
+    let height = min(ideal, top - visible.minY)
     let center = screen.frame.intersects(anchor) ? anchor.midX : NSEvent.mouseLocation.x
     let x = min(max(visible.minX, center - width / 2), visible.maxX - width)
     panel.setFrame(NSRect(x: x, y: top - height, width: width, height: height), display: true)
