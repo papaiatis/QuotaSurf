@@ -20,11 +20,12 @@ struct ProviderIcon: View {
 struct Panel: View {
   static let header: CGFloat = 56
   static let spotlight: CGFloat = 118
+  static let support: CGFloat = 76
   static let footer: CGFloat = 38
   static let divider: CGFloat = 1
-  /// Dashboard height around the quota list.
-  static func chrome(spotlight shown: Bool) -> CGFloat {
-    header + (shown ? spotlight : 0) + divider + footer
+  /// Dashboard height around the quota list. The cards appear only when there are providers.
+  static func chrome(cards shown: Bool) -> CGFloat {
+    header + (shown ? spotlight + support : 0) + divider + footer
   }
   @ObservedObject var store: Store
   @ObservedObject var updater: Updater
@@ -126,6 +127,32 @@ struct Panel: View {
                 Color(red: 0.46, green: 0.39, blue: 0.91),
               ], startPoint: .leading, endPoint: .trailing))
       }.clipShape(RoundedRectangle(cornerRadius: 16))
+  }
+  var support: some View {
+    Link(destination: URL(string: "https://ko-fi.com/papaiatis")!) {
+      HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 3) {
+          Text("Enjoying QuotaSurf?").font(.system(size: 14, weight: .bold))
+          Text("Your support keeps it free").font(.system(size: 12, weight: .medium))
+        }.foregroundStyle(.white)
+        Spacer(minLength: 0)
+        Label("Buy me a coffee", systemImage: "cup.and.saucer.fill")
+          .font(.system(size: 12, weight: .bold))
+          .foregroundStyle(Color(red: 0.36, green: 0.13, blue: 0.16))
+          .padding(.horizontal, 12).frame(height: 30)
+          .background(Color(red: 1, green: 0.87, blue: 0.55), in: Capsule())
+      }.lineLimit(1).padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+          LinearGradient(
+            colors: [
+              Color(red: 0.25, green: 0.11, blue: 0.26),
+              Color(red: 0.52, green: 0.20, blue: 0.30),
+              Color(red: 0.86, green: 0.42, blue: 0.30),
+            ], startPoint: .leading, endPoint: .trailing),
+          in: RoundedRectangle(cornerRadius: 16)
+        ).contentShape(Rectangle())
+    }.buttonStyle(.plain).help("Support QuotaSurf on Ko-fi").padding(.horizontal, 14)
+      .padding(.top, 6).padding(.bottom, 14).frame(height: Self.support)
   }
   func dial(_ row: Meter?) -> some View {
     let valid = row?.expired == false ? row : nil
@@ -359,6 +386,7 @@ struct Panel: View {
           VStack(spacing: 0) {
             if !store.enabled.isEmpty { spotlight }
             fittedList
+            if !store.enabled.isEmpty { support }
           }
         }
       }
@@ -545,7 +573,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     let width = min(410, visible.width)
     let ideal =
       store.settings
-      ? 740 : max(465, Panel.chrome(spotlight: !store.enabled.isEmpty) + store.listHeight)
+      ? 740 : max(465, Panel.chrome(cards: !store.enabled.isEmpty) + store.listHeight)
     let height = min(ideal, top - visible.minY)
     let center = screen.frame.intersects(anchor) ? anchor.midX : NSEvent.mouseLocation.x
     let x = min(max(visible.minX, center - width / 2), visible.maxX - width)
