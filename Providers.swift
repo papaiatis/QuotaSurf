@@ -48,21 +48,21 @@ struct Provider: Identifiable, Hashable {
       bundleID: "com.exafunction.windsurf"),
   ]
 
-  /// Path of the installed CLI. Apps opened from Finder get a minimal PATH,
-  /// so common install folders are searched first.
-  var executable: String? {
-    let home = FileManager.default.homeDirectoryForCurrentUser.path
-    let dirs =
-      [
-        "/opt/homebrew/bin", "/usr/local/bin", home + "/.local/bin", home + "/.opencode/bin",
-        home + "/.npm-global/bin", home + "/.bun/bin", home + "/.volta/bin", home + "/Library/pnpm",
-        home + "/.cargo/bin",
-      ] + (ProcessInfo.processInfo.environment["PATH"] ?? "").components(separatedBy: ":")
-    return dirs.filter { $0.hasPrefix("/") }.map { $0 + "/" + binary }.first {
-      FileManager.default.isExecutableFile(atPath: $0)
+  /// CLI that the user chose in Settings, if it still exists.
+  var chosenPath: String? {
+    get {
+      defaults.string(forKey: "path" + id).flatMap {
+        CLISearch.isProgram($0) ? $0 : nil
+      }
     }
+    nonmutating set { defaults.set(newValue, forKey: "path" + id) }
   }
-  static var installed: [Provider] { all.filter { $0.executable != nil } }
+  /// Path of the installed CLI.
+  @MainActor var executable: String? {
+    chosenPath
+      ?? CLISearch.folders.map { $0 + "/" + binary }.first(where: CLISearch.isProgram)
+  }
+  @MainActor static var installed: [Provider] { all.filter { $0.executable != nil } }
 }
 
 /// Quota windows reported by the collector. `cargo test` checks that these match

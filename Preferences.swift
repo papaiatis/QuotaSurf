@@ -6,6 +6,7 @@ struct Preferences: View {
 
   @State private var login = SMAppService.mainApp.status == .enabled
   @State private var loginError = ""
+  @State private var locationErrors = [String: String]()
   @AppStorage("silent") private var silent = false
   @AppStorage("clockTime") private var clockTime = false
   var general: some View {
@@ -57,6 +58,28 @@ struct Preferences: View {
       }
     }
   }
+  func chooseLocation(of provider: Provider) {
+    let panel = NSOpenPanel()
+    panel.message = "Choose the folder that contains “\(provider.binary)”"
+    panel.prompt = "Choose"
+    // A folder, not the file: the dialog can replace a link such as /opt/homebrew/bin/codex with
+    // its target, which changes with each CLI update.
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.showsHiddenFiles = true
+    NSApp.activate()
+    let response = panel.runModal()
+    // The dashboard closes when the file dialog takes the keyboard.
+    store.show?()
+    guard response == .OK, let folder = panel.url else { return }
+    let path = folder.appendingPathComponent(provider.binary).path
+    guard CLISearch.isProgram(path) else {
+      locationErrors[provider.id] = "No “\(provider.binary)” command in \(folder.path)"
+      return
+    }
+    locationErrors[provider.id] = nil
+    store.choose(provider, path: path)
+  }
   var connections: some View {
     Section {
       ForEach(Provider.all) { provider in
@@ -91,14 +114,30 @@ struct Preferences: View {
               }
             }
             Spacer()
-            if present { Button("Retry") { store.fetch(provider) } }
+            if present {
+              Button("Retry") { store.fetch(provider) }
+            } else {
+              Button("Choose location…") { chooseLocation(of: provider) }
+            }
+          }.font(.callout)
+        }
+        if !present, let error = locationErrors[provider.id] {
+          Text(error).font(.callout).foregroundStyle(.red)
+        }
+        if let path = provider.chosenPath {
+          HStack {
+            Text(path).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary).help(path)
+            Spacer()
+            Button("Find automatically") { store.choose(provider, path: nil) }
           }.font(.callout)
         }
       }
-      Button("Scan for installed tools") {
-        store.installed = Provider.installed
-        store.refresh()
-      }
+      Button(store.scanning ? "Scanning…" : "Scan for installed tools") {
+        Task {
+          await store.scan()
+          store.refresh()
+        }
+      }.disabled(store.scanning)
     } header: {
       Text("Provider connections")
     } footer: {

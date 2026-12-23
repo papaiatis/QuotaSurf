@@ -474,6 +474,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     NotificationCenter.default.addObserver(
       self, selector: #selector(reposition),
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
+    store.show = { [weak self] in self?.show() }
     store.schedule()
     if store.alerts || store.resetAlerts {
       store.authorize()
@@ -481,6 +482,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
       store.refreshPermission()
     }
     store.refresh()
+    if store.installed.count < Provider.all.count { Task { await store.scan() } }
     store.updateIcon()
     if !defaults.bool(forKey: "shownQuotaSurf") {
       DispatchQueue.main.async { if !self.panel.isVisible { self.show() } }

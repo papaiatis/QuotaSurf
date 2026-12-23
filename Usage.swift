@@ -26,11 +26,15 @@ struct ResultSet: Decodable {
   var rows: [Meter]?
   var error: String?
 }
-func query(_ provider: Provider, path: String) -> ResultSet {
+func query(_ provider: Provider, path: String, folders: [String]) -> ResultSet {
   let task = Process()
   task.executableURL = Bundle.main.executableURL!.deletingLastPathComponent()
     .appendingPathComponent("collector")
   task.arguments = [provider.id, path]
+  // CLIs from version managers may need other programs from the same PATH, such as node.
+  task.environment = ProcessInfo.processInfo.environment.merging([
+    "PATH": folders.joined(separator: ":")
+  ]) { $1 }
   let pipe = Pipe()
   task.standardOutput = pipe
   do {
@@ -83,6 +87,7 @@ struct Snapshot: Codable {
   @Published var bannersDisabled = false
   @Published var testStatus = ""
   @Published var enabled = [Provider]()
+  @Published var scanning = false
   @Published var interval = defaults.integer(forKey: "minutes") {
     didSet {
       defaults.set(interval, forKey: "minutes")
@@ -147,6 +152,7 @@ struct Snapshot: Codable {
     }
   }
   var resize: (() -> Void)?
+  var show: (() -> Void)?
   var timer: Timer?
   var expiry: Timer?
   weak var button: NSStatusBarButton?
@@ -165,11 +171,7 @@ struct Snapshot: Codable {
       theme == "System" ? nil : NSAppearance(named: theme == "Dark" ? .darkAqua : .aqua)
   }
   init() {
-    enabled = Provider.all.filter { provider in
-      let key = "hide" + provider.id
-      if defaults.object(forKey: key) != nil { return !defaults.bool(forKey: key) }
-      return provider.executable != nil
-    }
+    enabled = Provider.all.filter(wanted)
     if !enabled.contains(where: { $0.id == pinned }) { pinned = automatic }
     for name in enabled.map(\.id) {
       guard let data = defaults.data(forKey: "cache" + name),
@@ -182,6 +184,33 @@ struct Snapshot: Codable {
       results[name] = ResultSet(rows: cache.rows, error: "Cached")
       stamps[name] = cache.date
     }
+  }
+  /// The user's choice, or whether the CLI is installed if there is none yet.
+  private func wanted(_ provider: Provider) -> Bool {
+    let key = "hide" + provider.id
+    if defaults.object(forKey: key) != nil { return !defaults.bool(forKey: key) }
+    return provider.executable != nil
+  }
+  /// Searches again with the login shell's PATH, and checks the tools that this finds.
+  func scan() async {
+    guard !scanning else { return }
+    scanning = true
+    await CLISearch.readShellPath()
+    scanning = false
+    updateInstalled()
+  }
+  func updateInstalled() {
+    let known = installed
+    installed = Provider.installed
+    enabled = Provider.all.filter { enabled.contains($0) || wanted($0) }
+    for provider in enabled where !known.contains(provider) { fetch(provider) }
+    resize?()
+  }
+  /// Uses the CLI at `path`, or the automatic search if it is nil.
+  func choose(_ provider: Provider, path: String?) {
+    provider.chosenPath = path
+    installed = Provider.installed
+    toggle(provider, path != nil || enabled.contains(provider))
   }
   func schedule() {
     retryAfter.removeAll()
@@ -256,9 +285,10 @@ struct Snapshot: Codable {
     let name = provider.id
     guard enabled.contains(provider), busy.insert(name).inserted else { return }
     let path = provider.executable
+    let folders = CLISearch.folders
     Task {
       let value = await Task.detached(priority: .utility) {
-        if let path { return query(provider, path: path) }
+        if let path { return query(provider, path: path, folders: folders) }
         return ResultSet(error: "Install the " + provider.binary + " CLI")
       }.value
       busy.remove(name)

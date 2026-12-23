@@ -40,7 +40,7 @@ Install the tools you use and run their sign-in commands in Terminal. QuotaSurf 
 | [Google Antigravity](https://antigravity.google/docs/getting-started/) | `agy login` | 5-hour and weekly, by model group |
 | [Devin](https://docs.devin.ai/cli) (formerly Windsurf) | `devin auth login` | Daily, weekly |
 
-**Missing a provider?** Open **Settings → Providers → Scan for installed tools**, then turn it on. If a check fails, confirm that you can run the CLI in Terminal and that you're signed in to the right account. Some quota interfaces are experimental and may change between CLI versions.
+**Missing a provider?** Open **Settings → Providers → Scan for installed tools**, then turn it on. QuotaSurf searches common install folders and the `PATH` of your login shell, so it also finds tools from version managers such as nvm, fnm, mise and asdf. If it still misses one, click **Choose location…** next to the provider and select the folder that contains the tool. If a check fails, confirm that you can run the CLI in Terminal and that you're signed in to the right account. Some quota interfaces are experimental and may change between CLI versions.
 
 ## Make it yours
 
@@ -52,7 +52,7 @@ Install the tools you use and run their sign-in commands in Terminal. QuotaSurf 
 
 ## Privacy
 
-QuotaSurf runs the installed CLIs using their existing sign-ins. Those tools contact their respective providers. QuotaSurf stores settings and recent quota snapshots locally and has no analytics service. The share card includes provider and model group names, quota windows, percentages, and the date.
+QuotaSurf runs the installed CLIs using their existing sign-ins. To find them, it may start your login shell and read its `PATH`. Those tools contact their respective providers. QuotaSurf stores settings and recent quota snapshots locally and has no analytics service. The share card includes provider and model group names, quota windows, percentages, and the date.
 
 ## Contributing
 
