@@ -5,10 +5,10 @@
 #   scripts/release.sh --dry-run   the same without notarization, for a test
 #
 # The version comes from build.sh. Store the notary credentials once:
-#   xcrun notarytool store-credentials quotasurf
+#   xcrun notarytool store-credentials QuotaSurf
 set -euo pipefail
 cd "$(dirname "$0")/.."
-profile="${NOTARY_PROFILE:-quotasurf}"
+profile="${NOTARY_PROFILE:-QuotaSurf}"
 dry=0
 case "${1:-}" in
   "") ;;

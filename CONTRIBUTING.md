@@ -54,7 +54,7 @@ target/QuotaSurf.app/Contents/MacOS/collector Claude
 
 ## Make a release
 
-You'll need a Developer ID Application certificate and notary credentials. Store the credentials once with `xcrun notarytool store-credentials quotasurf`.
+You'll need a Developer ID Application certificate and notary credentials. Store the credentials once with `xcrun notarytool store-credentials QuotaSurf`.
 
 1. Raise `version` and `build` in `build.sh`, and commit.
 2. Run `scripts/release.sh`. It runs the checks, then builds, signs, notarizes and packages `target/QuotaSurf.dmg`.
