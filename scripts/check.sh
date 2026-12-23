@@ -24,9 +24,10 @@ swift_sources_listed() {
 check "Rust format" cargo fmt --check
 check "Rust lint and tests" rust_lint_and_test
 check "Swift format" xcrun swift-format lint --strict ./*.swift
-check "Swift types" xcrun swiftc -typecheck -warnings-as-errors -parse-as-library ./*.swift
+sparkle=$(scripts/sparkle.sh) || exit 1
+check "Swift types" xcrun swiftc -typecheck -F "$sparkle" -warnings-as-errors -parse-as-library ./*.swift
 check "Swift files in build.sh" swift_sources_listed
-check "Shell syntax" bash -n build.sh scripts/check.sh scripts/release.sh scripts/notices.sh .githooks/pre-push
+check "Shell syntax" bash -n build.sh scripts/check.sh scripts/release.sh scripts/notices.sh scripts/sparkle.sh .githooks/pre-push
 
 failed=0
 for i in "${!names[@]}"; do

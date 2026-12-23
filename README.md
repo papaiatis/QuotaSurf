@@ -49,11 +49,12 @@ Install the tools you use and run their sign-in commands in Terminal. QuotaSurf 
 - **Use the menu bar icon.** Click the wave to open the dashboard, or right-click it for **Show QuotaSurf** and **Quit**.
 - **Choose a layout.** Switch between dials and compact rows. Hover over a countdown for the local reset time.
 - **Control refreshes.** The default is every 10 minutes. Change it in **Settings → General** or press **⌘R** with the dashboard open. Manual mode checks alerts when you refresh.
+- **Stay up to date.** When a new version is available, click **Update to …** at the bottom of the dashboard. QuotaSurf downloads it, checks its signature, and restarts.
 - **Share a snapshot.** Click the share button, review the card, and choose **Copy image**. You decide where to paste it.
 
 ## Privacy
 
-QuotaSurf runs the installed CLIs using their existing sign-ins. To find them, it may start your login shell and read its `PATH`. Those tools contact their respective providers. QuotaSurf stores settings and recent quota snapshots locally and has no analytics service. The share card includes provider and model group names, quota windows, percentages, and the date.
+QuotaSurf runs the installed CLIs using their existing sign-ins. To find them, it may start your login shell and read its `PATH`. Those tools contact their respective providers. QuotaSurf stores settings and recent quota snapshots locally and has no analytics service. Once a day and at launch, the app asks GitHub for new versions. GitHub sees your IP address and the app version, but no quota data. You can turn this off in **Settings → General**. The share card includes provider and model group names, quota windows, percentages, and the date.
 
 ## Contributing
 
@@ -63,6 +64,6 @@ Want to build QuotaSurf or add a provider? See [CONTRIBUTING.md](CONTRIBUTING.md
 
 QuotaSurf is source available under the [MIT License with the Commons Clause](LICENSE). You can use it at home or at work, change it, and share it. You can’t sell it, or sell a product or service whose value comes mostly from it.
 
-The app includes open source Rust libraries. Their license notices are in **QuotaSurf.app/Contents/Resources**.
+The app includes open source libraries. Their license notices are in **QuotaSurf.app/Contents/Resources**.
 
 QuotaSurf is an independent project. It isn’t affiliated with or endorsed by the companies whose tools it supports.

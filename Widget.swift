@@ -27,6 +27,7 @@ struct Panel: View {
     header + (shown ? spotlight : 0) + divider + footer
   }
   @ObservedObject var store: Store
+  @ObservedObject var updater: Updater
   @AppStorage("clockTime") var clockTime = false
   @State var copied = false
   @State var sharing = false
@@ -352,7 +353,7 @@ struct Panel: View {
       if sharing {
         sharePreview
       } else if settings {
-        Preferences(store: store).tint(mint)
+        Preferences(store: store, updater: updater).tint(mint)
       } else {
         TimelineView(.everyMinute) { _ in
           VStack(spacing: 0) {
@@ -363,7 +364,10 @@ struct Panel: View {
       }
       Divider()
       HStack {
-        if store.enabled.isEmpty || settings {
+        if let version = updater.available, !settings {
+          Button("Update to \(version)") { updater.check() }
+            .buttonStyle(.plain).fontWeight(.semibold).foregroundStyle(mint)
+        } else if store.enabled.isEmpty || settings {
           Text(
             "QuotaSurf · "
               + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
@@ -418,6 +422,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     withExtendedLifetime(delegate) { app.run() }
   }
   let store = Store()
+  let updater = Updater()
   let panel = UsageWindow(
     contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
     backing: .buffered, defer: false)
@@ -463,7 +468,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     panel.hasShadow = true
     panel.level = .popUpMenu
     panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-    let host = NSHostingView(rootView: Panel(store: store))
+    let host = NSHostingView(rootView: Panel(store: store, updater: updater))
     host.sizingOptions = []
     panel.contentView = host
     store.button = button
@@ -475,6 +480,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
       self, selector: #selector(reposition),
       name: NSApplication.didChangeScreenParametersNotification, object: nil)
     store.show = { [weak self] in self?.show() }
+    updater.start()
     store.schedule()
     if store.alerts || store.resetAlerts {
       store.authorize()
@@ -539,7 +545,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     let width = min(410, visible.width)
     let ideal =
       store.settings
-      ? 650 : max(465, Panel.chrome(spotlight: !store.enabled.isEmpty) + store.listHeight)
+      ? 740 : max(465, Panel.chrome(spotlight: !store.enabled.isEmpty) + store.listHeight)
     let height = min(ideal, top - visible.minY)
     let center = screen.frame.intersects(anchor) ? anchor.midX : NSEvent.mouseLocation.x
     let x = min(max(visible.minX, center - width / 2), visible.maxX - width)

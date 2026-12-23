@@ -1,5 +1,5 @@
 #!/bin/bash
-# Writes the license notices of the bundled Rust libraries to the given folder.
+# Writes the license notices of the bundled libraries to the given folder.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out="$1"
@@ -13,6 +13,9 @@ packages=$(cargo tree --locked --prefix none -e normal --format '{p}' | awk 'NR 
     printf '\n%s\n%s %s\n\n' "------------------------------------------------------------" "$name" "$version"
     cat "$file"
   done <<<"$packages"
+  sparkle=$(scripts/sparkle.sh)
+  printf '\n%s\n%s\n\n' "------------------------------------------------------------" "$(basename "$sparkle")"
+  cat "$sparkle/LICENSE"
 } >"$out/ThirdPartyNotices.txt"
 
 # The Rust standard library is part of the helper too. Its notices come with rustup's rust-docs.
