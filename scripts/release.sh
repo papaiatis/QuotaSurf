@@ -60,6 +60,8 @@ for file in LICENSE.txt ThirdPartyNotices.txt RustLibraryNotices.html; do
   [[ -s "$app/Contents/Resources/$file" ]] || fail "$file is missing. For the Rust notices, run: rustup component add rust-docs"
 done
 
+if grep -rqF "$HOME" "$app"; then fail "The app contains the path of your home folder"; fi
+
 step "Disk image"
 folder=$(mktemp -d)
 trap 'rm -rf "$folder"' EXIT

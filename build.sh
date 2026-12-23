@@ -2,6 +2,8 @@
 set -eu
 cd "$(dirname "$0")"
 export MACOSX_DEPLOYMENT_TARGET=14.0
+# Rust puts source paths in the program. Do not publish the name of the home folder.
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=~"
 # Raise both for a release.
 version=0.4.0
 build=5
