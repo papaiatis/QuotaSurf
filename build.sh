@@ -3,8 +3,8 @@ set -eu
 cd "$(dirname "$0")"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 # Raise both for a release.
-version=0.2.1
-build=3
+version=0.3.0
+build=4
 
 app="target/QuotaSurf.app"
 resources="$app/Contents/Resources"
