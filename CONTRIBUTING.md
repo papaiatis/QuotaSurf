@@ -54,10 +54,16 @@ target/QuotaSurf.app/Contents/MacOS/collector Claude
 
 ## Make a release
 
-You'll need a Developer ID Application certificate and notary credentials. Store the credentials once with `xcrun notarytool store-credentials QuotaSurf`.
+You'll need a Developer ID Application certificate, notary credentials and the private update key.
 
-1. Raise `version` and `build` in `build.sh`, and commit.
-2. Run `scripts/release.sh`. It runs the checks, then builds, signs, notarizes and packages `target/QuotaSurf.dmg`.
-3. Publish with the `gh release create` command that the script prints. Include the SHA-256 checksum in the release notes.
+- Store the notary credentials once with `xcrun notarytool store-credentials QuotaSurf`.
+- The update key is in the login keychain, under the account name `QuotaSurf`. Its public half is `update_key` in `build.sh`. Keep a backup of the private key: without it, installed apps refuse new updates.
+
+1. Raise `version` and `build` in `build.sh`, and commit. Sparkle compares the `build` numbers, so `build` must always go up.
+2. Write the release notes in `target/release-notes.md`. The app shows them in the update window.
+3. Run `scripts/release.sh`. It runs the checks, then builds, signs, notarizes and packages everything in `target/dist`.
+4. Publish with the `gh release create` command that the script prints. It uploads the disk image and `appcast.xml`, the update feed. Installed apps read the feed of the latest release, so every release needs both files.
 
 `scripts/release.sh --dry-run` does the same without notarization.
+
+`scripts/sparkle.sh` pins the [Sparkle](https://sparkle-project.org) version and its checksum.

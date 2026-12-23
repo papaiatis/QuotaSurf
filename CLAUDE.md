@@ -21,7 +21,7 @@ cargo test --locked reset_time_does_not_drift # one test
 cargo clippy --locked --all-targets
 cargo fmt
 swift format -i *.swift
-swiftc -typecheck -parse-as-library *.swift  # fast Swift check without a build
+swiftc -typecheck -F "$(scripts/sparkle.sh)" -parse-as-library *.swift  # fast Swift check without a build
 
 # Query one provider. Without the path, the binary is looked up in PATH.
 target/QuotaSurf.app/Contents/MacOS/collector Claude [/path/to/claude]
@@ -56,6 +56,7 @@ Flow: `Store.fetch` (`Usage.swift`) → `query` runs `collector <provider id> <C
 
 - **Reset times must be stable between checks.** `Store.check` treats a reset that moves forward by more than 60 s as a new window and clears the low-quota flag, which repeats alerts. If a CLI gives only a relative or rounded time, normalize it in the provider module.
 - **Devin** has no machine-readable quota command. `src/providers/devin.rs` runs its terminal UI in a pseudo-terminal and reads the `/usage` screen. It uses a temporary config so that the user's MCP servers do not start, and types nothing until the normal prompt appears, because Return on the sign-in menu opens a browser.
+- **Updates** (`Updater.swift`) use Sparkle, which `scripts/sparkle.sh` downloads and `build.sh` embeds without its XPC services. A scheduled check only shows a button in the footer. Sparkle's window opens on a click. Do not change `update_key` or the feed URL: installed apps depend on both. Ad-hoc builds have no hardened runtime, because it would refuse to load the framework.
 - **The window height follows the content.** The quota list reports its height to `Store.listHeight`, and `AppDelegate.position` adds the fixed heights from `Panel.chrome`. The dashboard has no scroll view; the list scales down if the screen is too short.
 - **The CLI search** (`CLISearch.swift`) exists because apps opened from Finder get a minimal PATH. It uses common install folders, then the PATH of the login shell, which is saved in `shellPath`. A location that the user chose (`path<id>`) comes first. The shell is interactive, so it can print text, wait or ignore SIGTERM; keep the markers, the output file and the SIGKILL timeout. The collector gets the same PATH because npm CLIs need `node`.
 - QuotaSurf does not read provider credentials and has no analytics. The README promises this to users.
