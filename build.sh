@@ -3,8 +3,8 @@ set -eu
 cd "$(dirname "$0")"
 export MACOSX_DEPLOYMENT_TARGET=14.0
 # Raise both for a release.
-version=0.3.0
-build=4
+version=0.4.0
+build=5
 # Public half of the update key. Sparkle installs only updates signed with the private half.
 update_key=l7cYxILZzTv0m5a/YalWM3HDogkfvD5NmFDf5j1jpq4=
 
