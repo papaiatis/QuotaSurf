@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents, such as Claude Code, Codex and Devin, when working with code in this repository. `AGENTS.md` is a symlink to this file.
 
 QuotaSurf is a macOS 14+ menu bar app that shows the remaining quota of AI coding tools. It runs each tool's installed CLI with its existing sign-in.
 
