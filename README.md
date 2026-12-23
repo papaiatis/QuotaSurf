@@ -62,3 +62,5 @@ Want to build QuotaSurf or add a provider? See [CONTRIBUTING.md](CONTRIBUTING.md
 ## License
 
 QuotaSurf is source available under the [MIT License with the Commons Clause](LICENSE). You can use it at home or at work, change it, and share it. You can’t sell it, or sell a product or service whose value comes mostly from it.
+
+The app includes open source Rust libraries. Their license notices are in **QuotaSurf.app/Contents/Resources**.

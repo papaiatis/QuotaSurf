@@ -63,6 +63,8 @@ else
   cp target/release/ai-usage-widget "$app/Contents/MacOS/collector"
   swiftc -O -whole-module-optimization -parse-as-library "${sources[@]}" -o "$app/Contents/MacOS/QuotaSurf"
 fi
+cp LICENSE "$resources/LICENSE.txt"
+scripts/notices.sh "$resources"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

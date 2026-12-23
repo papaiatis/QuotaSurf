@@ -26,7 +26,7 @@ check "Rust lint and tests" rust_lint_and_test
 check "Swift format" xcrun swift-format lint --strict ./*.swift
 check "Swift types" xcrun swiftc -typecheck -warnings-as-errors -parse-as-library ./*.swift
 check "Swift files in build.sh" swift_sources_listed
-check "Shell syntax" bash -n build.sh scripts/check.sh scripts/release.sh .githooks/pre-push
+check "Shell syntax" bash -n build.sh scripts/check.sh scripts/release.sh scripts/notices.sh .githooks/pre-push
 
 failed=0
 for i in "${!names[@]}"; do
