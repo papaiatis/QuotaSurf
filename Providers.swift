@@ -1,6 +1,6 @@
 import Foundation
 
-/// To add a provider, add an entry here and the matching entry in `src/providers.rs`.
+/// To add a provider, add an entry here and the matching module in `src/providers/`.
 /// `cargo test` checks that the `id` and `binary` values agree, so keep each on its own line.
 struct Provider: Identifiable, Hashable {
   /// Name shown in the app. It is also the key for saved settings and cached quotas,
@@ -66,7 +66,7 @@ struct Provider: Identifiable, Hashable {
 }
 
 /// Quota windows reported by the collector. `cargo test` checks that these match
-/// `src/providers.rs`, so keep one case on each line.
+/// `src/providers/mod.rs`, so keep one case on each line.
 enum Window: String, Codable {
   case fiveHour = "5h"
   case daily = "Daily"

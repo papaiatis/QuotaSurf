@@ -1,6 +1,7 @@
 //! Devin reports its quota only in the terminal UI, so this runs `/usage` there and reads the
 //! screen. `/usage` is a built-in command: it sends nothing to a model.
-use crate::{NO_RESPONSE, Result};
+use super::{Meter, Provider, Window, remaining};
+use crate::cli::{Cli, NO_RESPONSE, Result};
 use serde_json::{Map, Value, json};
 use std::{
     env, fs,
@@ -11,6 +12,19 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
+pub const PROVIDER: Provider = Provider {
+    id: "Devin",
+    binary: "devin",
+    fetch,
+};
+
+const ARGS: &[&str] = &[
+    "--process-model",
+    "in-process",
+    // The working folder is a new, empty one.
+    "--respect-workspace-trust",
+    "false",
+];
 /// Without this, every check would start the MCP servers that Devin imports from other tools.
 const CONFIG: &str = r#"{"version":1,"shell":{"setup_complete":true},"read_config_from":{"agents_standard":false,"cursor":false,"windsurf":false,"claude":false,"copilot":false,"codex":false,"kiro":false,"opencode":false,"zed":false,"cloud":false}}"#;
 /// Shown in the input box once the session accepts commands.
@@ -19,10 +33,16 @@ const READY: &str = "Ask Devin";
 const SIGN_IN: &str = "How would you like to log in";
 const FRAME_END: &str = "\x1b[?2026l";
 
+fn fetch(cli: &Cli) -> Result<Vec<Meter>> {
+    let sandbox = Sandbox::new()?;
+    let command = sandbox.command(&cli.executable, ARGS);
+    Ok(parse(&cli.run(command, read)?))
+}
+
 /// Private config and an empty working folder, deleted after the check.
-pub struct Sandbox(PathBuf);
+struct Sandbox(PathBuf);
 impl Sandbox {
-    pub fn new() -> Result<Self> {
+    fn new() -> Result<Self> {
         let sandbox = Self(env::temp_dir().join(format!("quotasurf-devin-{}", process::id())));
         fs::create_dir_all(sandbox.0.join("config/devin"))?;
         fs::create_dir_all(sandbox.0.join("work"))?;
@@ -30,7 +50,7 @@ impl Sandbox {
         Ok(sandbox)
     }
     /// Runs the CLI in a pseudo-terminal from macOS's `script`.
-    pub fn command(&self, executable: &Path, args: &[&str]) -> Command {
+    fn command(&self, executable: &Path, args: &[&str]) -> Command {
         let mut command = Command::new("/usr/bin/script");
         command
             .args(["-q", "/dev/null", "/bin/sh", "-c"])
@@ -49,7 +69,7 @@ impl Drop for Sandbox {
     }
 }
 
-pub fn read(mut input: impl Write, mut output: impl Read) -> Result<Value> {
+fn read(mut input: impl Write, mut output: impl Read) -> Result<Value> {
     let mut screen = vec![];
     wait(&mut output, &mut screen, |text| {
         if text.contains(SIGN_IN) {
@@ -167,9 +187,25 @@ fn strip_ansi(raw: &str) -> String {
     text
 }
 
+fn parse(v: &Value) -> Vec<Meter> {
+    [Window::Daily, Window::Weekly]
+        .into_iter()
+        .map(|window| {
+            let w = &v[window.label()];
+            Meter {
+                group: String::new(),
+                window,
+                left: remaining(&w["usedPercent"]),
+                reset: w["resetsAt"].as_i64(),
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::providers::tidy;
 
     const NOW: i64 = 1798017687; // 2026-12-23 09:21:27 UTC
     /// Output recorded from Devin CLI 3000.17.20, with a shorter bar.
@@ -210,5 +246,15 @@ mod tests {
         let screen = format!("{SIGN_IN}?\r\n ❭ 1 Log in with browser{FRAME_END}");
         assert!(read(&mut input, screen.as_bytes()).is_err());
         assert!(input.is_empty());
+    }
+    #[test]
+    fn devin_has_daily_and_weekly_windows() {
+        let rows = tidy(parse(
+            &json!({"Weekly":{"usedPercent":40,"resetsAt":1700000000},"Daily":{"usedPercent":0,"resetsAt":null}}),
+        ));
+        assert_eq!((rows[0].window, rows[0].left), (Window::Daily, Some(100.)));
+        assert_eq!((rows[1].window, rows[1].left), (Window::Weekly, Some(60.)));
+        assert_eq!(rows[1].reset, Some(1700000000));
+        assert!(tidy(parse(&json!({}))).is_empty());
     }
 }

@@ -79,8 +79,9 @@ target/QuotaSurf.app/Contents/MacOS/collector Claude
 ### Add a provider
 
 1. Add an entry to `Provider.all` in `Providers.swift` with the names, sign-in command, guide link, and desktop app ID.
-2. Add an entry in the same position to `PROVIDERS` in `src/providers.rs` with the CLI arguments, protocol, and parser. A CLI that prints one JSON document uses `Protocol::Json`.
-3. Add a parser test, and add the tool to [Supported tools](#supported-tools).
+2. Add a module to `src/providers/` with the command, reader, parser, and tests, and list it in the same position in `PROVIDERS` in `mod.rs`. For a CLI that prints one JSON document, copy `opencode.rs`.
+3. If the provider has a new kind of quota window, add it to `Window` in both languages.
+4. Add the tool to [Supported tools](#supported-tools).
 
 `cargo test` fails if the two lists don’t match.
 
