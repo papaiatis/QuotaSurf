@@ -3,7 +3,7 @@
 </p>
 <h1 align="center">QuotaSurf</h1>
 <p align="center"><strong>See how much AI quota you have left and when it resets, right in your Mac’s menu bar.</strong></p>
-<p align="center">Codex · Claude Code · OpenCode Go · Google Antigravity · Devin</p>
+<p align="center">Claude Code · Codex · Antigravity · <a href="#supported-tools">and more</a></p>
 
 <p align="center">
   <a href="https://github.com/papaiatis/QuotaSurf/releases/latest/download/QuotaSurf.dmg"><img src="docs/download.svg" width="320" alt="Download QuotaSurf for macOS (.dmg)"></a>
@@ -40,12 +40,13 @@ Install the tools you use and run their sign-in commands in Terminal. QuotaSurf 
 | [Google Antigravity](https://antigravity.google/docs/getting-started/) | `agy login` | 5-hour and weekly, by model group |
 | [Devin](https://docs.devin.ai/cli) (formerly Windsurf) | `devin auth login` | Daily, weekly |
 
-**Missing a provider?** Open **Settings → Providers → Scan for installed tools**, then turn it on. QuotaSurf searches common install folders and the `PATH` of your login shell, so it also finds tools from version managers such as nvm, fnm, mise and asdf. If it still misses one, click **Choose location…** next to the provider and select the folder that contains the tool. If a check fails, confirm that you can run the CLI in Terminal and that you're signed in to the right account. Some quota interfaces are experimental and may change between CLI versions.
+**Missing a provider?** Open **Settings → Providers → Scan for installed tools**, then turn it on. QuotaSurf searches common install folders and the `PATH` of your login shell, so it also finds tools from version managers such as nvm, fnm, mise and asdf. If it still misses one, click **Choose location…** next to the provider and select the folder that contains the tool. If a check fails, confirm that you can run the CLI in Terminal and that you're signed in to the right account. Some quota interfaces are experimental and may change between CLI versions. Devin has no quota command, so QuotaSurf reads its `/usage` screen in the background. That check takes a few seconds longer.
 
 ## Make it yours
 
 - **Pin a provider.** Right-click its row to track it in the menu bar, refresh it, or hide it.
 - **Set alerts.** In **Settings → Alerts**, choose a low-quota threshold, get notified when quota returns, or mute individual providers.
+- **Use the menu bar icon.** Click the wave to open the dashboard, or right-click it for **Show QuotaSurf** and **Quit**.
 - **Choose a layout.** Switch between dials and compact rows. Hover over a countdown for the local reset time.
 - **Control refreshes.** The default is every 10 minutes. Change it in **Settings → General** or press **⌘R** with the dashboard open. Manual mode checks alerts when you refresh.
 - **Share a snapshot.** Click the share button, review the card, and choose **Copy image**. You decide where to paste it.
