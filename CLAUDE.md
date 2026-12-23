@@ -41,7 +41,7 @@ Flow: `Store.fetch` (`Usage.swift`) → `query` runs `collector <provider id> <C
 
 ### Providers are defined twice
 
-`Provider.all` in `Providers.swift` holds the app side (name, binary, sign-in command, guide, icon bundle ID). `PROVIDERS` in `src/providers/mod.rs` lists the collector side, one module per provider. The `Window` enums exist in both languages too. A Rust test reads `Providers.swift` as text and fails if IDs, binaries, windows or their order differ, so keep each `id:`, `binary:` and `case` on its own line there. The README lists the steps to add a provider.
+`Provider.all` in `Providers.swift` holds the app side (name, binary, sign-in command, guide, icon bundle ID). `PROVIDERS` in `src/providers/mod.rs` lists the collector side, one module per provider. The `Window` enums exist in both languages too. A Rust test reads `Providers.swift` as text and fails if IDs, binaries, windows or their order differ, so keep each `id:`, `binary:` and `case` on its own line there. `CONTRIBUTING.md` lists the steps to add a provider.
 
 - `src/main.rs` and `src/cli.rs` stay free of provider-specific code. Launch, protocol and parsing belong in the provider's module.
 - A provider's `id` is also its display name and its `UserDefaults` key (`hide<id>`, `cache<id>`, pin, mutes, alert flags). Renaming it loses the user's settings.
