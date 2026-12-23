@@ -90,10 +90,15 @@ if [[ $dry == 1 ]]; then
   echo "Dry run: $dmg is signed but not notarized. Do not publish it."
   exit
 fi
-printf '\n### SHA-256 for QuotaSurf.dmg\n\n```text\n%s\n```\n' "$(shasum -a 256 "$dmg" | cut -d' ' -f1)" >>"$output/QuotaSurf.md"
+sha256=$(shasum -a 256 "$dmg" | cut -d' ' -f1)
+printf '\n### SHA-256 for QuotaSurf.dmg\n\n```text\n%s\n```\n' "$sha256" >>"$output/QuotaSurf.md"
 
 step "Ready: $output"
 cat <<TEXT
 To publish the update for all users, run:
   gh release create v$version $dmg $output/appcast.xml --target $(git rev-parse HEAD) --title "QuotaSurf v$version" --notes-file $output/QuotaSurf.md
+
+Then set these lines in Casks/quotasurf.rb of papaiatis/homebrew-tap:
+  version "$version"
+  sha256 "$sha256"
 TEXT
