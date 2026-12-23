@@ -2,24 +2,18 @@ import SwiftUI
 import UserNotifications
 
 struct ProviderIcon: View {
-  let name: String
-  static let icons: [String: NSImage] = {
-    let ids = [
-      "Codex": "com.openai.codex", "Claude": "com.anthropic.claudefordesktop",
-      "OpenCode": "ai.opencode.desktop", "Antigravity": "com.google.antigravity",
-    ]
-    return ids.compactMapValues { id in
-      guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else {
-        return nil
+  let provider: Provider
+  static let icons: [String: NSImage] = Dictionary(
+    uniqueKeysWithValues: Provider.all.compactMap { provider in
+      NSWorkspace.shared.urlForApplication(withBundleIdentifier: provider.bundleID).map {
+        (provider.id, NSWorkspace.shared.icon(forFile: $0.path))
       }
-      return NSWorkspace.shared.icon(forFile: url.path)
-    }
-  }()
+    })
   @ViewBuilder var body: some View {
-    if let icon = Self.icons[name] {
+    if let icon = Self.icons[provider.id] {
       Image(nsImage: icon).resizable().interpolation(.high).frame(width: 40, height: 40)
     } else {
-      Text(String(name.prefix(2))).font(.title2.bold()).frame(width: 40, height: 40)
+      Text(String(provider.id.prefix(2))).font(.title2.bold()).frame(width: 40, height: 40)
     }
   }
 }
@@ -165,7 +159,8 @@ struct Panel: View {
       .help(
         row.flatMap { $0.reset == nil ? nil : "Resets " + $0.resetLabel } ?? "No reset scheduled")
   }
-  func provider(_ name: String) -> some View {
+  func row(_ provider: Provider) -> some View {
+    let name = provider.id
     let rows = store.results[name]?.rows ?? []
     let groups = rows.map(\.group).reduce(into: [String]()) {
       if !$0.contains($1) { $0.append($1) }
@@ -178,26 +173,26 @@ struct Panel: View {
               + " · " + error
           ).font(.caption).foregroundStyle(warning)
           Spacer()
-          if !store.busy.contains(name) { Button("Retry") { store.fetch(name) } }
+          if !store.busy.contains(name) { Button("Retry") { store.fetch(provider) } }
         }
       }
       if groups.isEmpty {
         HStack {
-          ProviderIcon(name: name)
+          ProviderIcon(provider: provider)
           VStack(alignment: .leading) {
             Text(name).bold()
             Text(store.results[name]?.error ?? "Checking…").font(.caption)
           }
           Spacer()
-          if !store.busy.contains(name) { Button("Retry") { store.fetch(name) } }
+          if !store.busy.contains(name) { Button("Retry") { store.fetch(provider) } }
         }.frame(height: 60)
       }
       ForEach(groups, id: \.self) { group in
         HStack(spacing: 4) {
           HStack(spacing: 9) {
-            ProviderIcon(name: name)
+            ProviderIcon(provider: provider)
             VStack(alignment: .leading, spacing: 4) {
-              Text(name == "OpenCode" ? "OpenCode Go" : name).font(
+              Text(provider.plan ?? name).font(
                 .system(size: 14, weight: .semibold))
               if !group.isEmpty {
                 Text(rows.first { $0.group == group }?.shortGroup ?? group).font(.system(size: 12))
@@ -217,11 +212,11 @@ struct Panel: View {
         }
       }
     }.padding(.vertical, store.compact ? 7 : 9).contextMenu {
-      Button("Refresh " + name) { store.fetch(name) }.disabled(store.busy.contains(name))
+      Button("Refresh " + name) { store.fetch(provider) }.disabled(store.busy.contains(name))
       Button(store.pinned == name ? "Track lowest remaining" : "Track " + name + " in menu bar") {
         store.pinned = store.pinned == name ? automatic : name
       }
-      Button("Hide " + name) { store.toggle(name, false) }
+      Button("Hide " + name) { store.toggle(provider, false) }
     }
   }
   var sharePreview: some View {
@@ -309,14 +304,14 @@ struct Panel: View {
           }
           ScrollView {
             VStack(spacing: 0) {
-              ForEach(store.enabled, id: \.self) { name in
-                if name != store.enabled.first { Divider() }
-                provider(name)
+              ForEach(store.enabled) { provider in
+                if provider != store.enabled.first { Divider() }
+                row(provider)
               }
               if store.enabled.isEmpty {
                 VStack(spacing: 12) {
                   HStack(spacing: -3) {
-                    ForEach(providers, id: \.self) { ProviderIcon(name: $0) }
+                    ForEach(Provider.all) { ProviderIcon(provider: $0) }
                   }
                   Text("See your AI limits at a glance").font(.title2.bold())
                   Text(
@@ -483,8 +478,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     let visible = screen.visibleFrame.insetBy(dx: 8, dy: 8)
     let top = min(visible.maxY, screen.frame.maxY - NSStatusBar.system.thickness - 6)
     let width = min(410, visible.width)
-    let rows = store.enabled.reduce(0) { total, name in
-      total + max(1, Set((store.results[name]?.rows ?? []).map { $0.group }).count)
+    let rows = store.enabled.reduce(0) { total, provider in
+      total + max(1, Set((store.results[provider.id]?.rows ?? []).map { $0.group }).count)
     }
     let ideal = store.settings ? 650 : max(465, 254 + rows * (store.compact ? 68 : 94))
     let height = min(CGFloat(ideal), top - visible.minY)

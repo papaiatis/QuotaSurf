@@ -45,7 +45,7 @@ JSON
 else
   iconutil -c icns "$icons" -o "$resources/QuotaSurf.icns"
 fi
-sources=(Widget.swift Usage.swift Preferences.swift Share.swift)
+sources=(Widget.swift Providers.swift Usage.swift Preferences.swift Share.swift)
 if [[ "${UNIVERSAL:-0}" == 1 ]]; then
   for arch in arm64 x86_64; do
     rustarch="$arch"

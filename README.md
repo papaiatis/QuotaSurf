@@ -75,6 +75,16 @@ cargo test --locked
 target/QuotaSurf.app/Contents/MacOS/collector Claude
 ```
 
+### Add a provider
+
+1. Add an entry to `Provider.all` in `Providers.swift` with the names, sign-in command, guide link, and desktop app ID.
+2. Add an entry in the same position to `PROVIDERS` in `src/providers.rs` with the CLI arguments, protocol, and parser. A CLI that prints one JSON document uses `Protocol::Json`.
+3. Add a parser test, and add the tool to [Supported tools](#supported-tools).
+
+`cargo test` fails if the two lists don’t match.
+
+### Universal build
+
 For a universal build on Apple Silicon, add the Intel target and build both architectures.
 
 ```sh

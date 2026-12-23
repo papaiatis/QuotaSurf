@@ -12,7 +12,7 @@ struct Preferences: View {
     Group {
       Section("Menu bar") {
         Picker("Track", selection: $store.pinned) {
-          ForEach([automatic] + store.enabled, id: \.self) { Text($0) }
+          ForEach([automatic] + store.enabled.map(\.id), id: \.self) { Text($0) }
         }
         Picker("Show", selection: $store.display) {
           ForEach(["Percent", "Provider + %", "Icon only"], id: \.self) { Text($0) }
@@ -59,17 +59,18 @@ struct Preferences: View {
   }
   var connections: some View {
     Section {
-      ForEach(providers, id: \.self) { name in
-        let present = store.installed.contains(name)
-        let active = store.enabled.contains(name)
-        Toggle(isOn: Binding(get: { active }, set: { store.toggle(name, $0) })) {
+      ForEach(Provider.all) { provider in
+        let name = provider.id
+        let present = store.installed.contains(provider)
+        let active = store.enabled.contains(provider)
+        Toggle(isOn: Binding(get: { active }, set: { store.toggle(provider, $0) })) {
           HStack {
-            ProviderIcon(name: name)
+            ProviderIcon(provider: provider)
             VStack(alignment: .leading, spacing: 4) {
               Text(name).fontWeight(.semibold)
               Text(
                 !present
-                  ? "Missing CLI · " + (binaries[name] ?? name)
+                  ? "Missing CLI · " + provider.binary
                   : !active
                     ? "Off"
                     : store.busy.contains(name)
@@ -83,30 +84,19 @@ struct Preferences: View {
           HStack {
             if present {
               Text("Sign in from Terminal").foregroundStyle(.secondary)
-              Text(
-                [
-                  "Claude": "claude auth login", "Codex": "codex login", "Antigravity": "agy login",
-                  "OpenCode": "opencode auth login",
-                ][name] ?? name
-              ).monospaced().textSelection(.enabled)
+              Text(provider.signIn).monospaced().textSelection(.enabled)
             } else {
-              let sites = [
-                "Claude": "https://code.claude.com/docs/en/quickstart",
-                "Codex": "https://developers.openai.com/codex/cli/",
-                "Antigravity": "https://antigravity.google/docs/getting-started/",
-                "OpenCode": "https://opencode.ai/docs/",
-              ]
-              if let site = sites[name], let url = URL(string: site) {
+              if let url = URL(string: provider.guide) {
                 Link("Installation guide ↗", destination: url)
               }
             }
             Spacer()
-            if present { Button("Retry") { store.fetch(name) } }
+            if present { Button("Retry") { store.fetch(provider) } }
           }.font(.callout)
         }
       }
       Button("Scan for installed tools") {
-        store.installed = providers.filter { executable($0) != nil }
+        store.installed = Provider.installed
         store.refresh()
       }
     } header: {
@@ -150,7 +140,7 @@ struct Preferences: View {
       }
       .onAppear { store.refreshPermission() }
       Section("Allow alerts from") {
-        ForEach(store.enabled, id: \.self) { name in
+        ForEach(store.enabled.map(\.id), id: \.self) { name in
           Toggle(
             name,
             isOn: Binding(
