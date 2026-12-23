@@ -3,6 +3,7 @@ import SwiftUI
 
 struct Preferences: View {
   @ObservedObject var store: Store
+  @ObservedObject var updater: Updater
 
   @State private var login = SMAppService.mainApp.status == .enabled
   @State private var loginError = ""
@@ -50,6 +51,13 @@ struct Preferences: View {
         }.pickerStyle(.segmented)
         Toggle("Compact rows", isOn: $store.compact)
         Toggle("Show reset dates instead of countdowns", isOn: $clockTime)
+      }
+      Section("Updates") {
+        Toggle(
+          "Check for updates automatically",
+          isOn: Binding(get: { updater.automatic }, set: { updater.automatic = $0 }))
+        Button(updater.available.map { "Update to \($0)…" } ?? "Check now") { updater.check() }
+          .disabled(!updater.canCheck)
       }
       Section {
         Text(
