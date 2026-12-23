@@ -28,6 +28,8 @@ notes=target/release-notes.md
 sparkle=$(scripts/sparkle.sh)
 [[ "$("$sparkle/bin/generate_keys" --account QuotaSurf -p)" == "$(sed -n 's/^update_key=//p' build.sh)" ]] ||
   fail "The update key in the keychain does not match update_key in build.sh"
+app=target/QuotaSurf.app
+scripts/not-running.sh "$app"
 if [[ $dry == 0 ]]; then
   [[ -s "$notes" ]] || fail "Write the release notes in $notes first"
   [[ -z "$(git status --porcelain)" ]] || fail "Commit your changes first"
@@ -43,7 +45,6 @@ step "Checks"
 scripts/check.sh
 
 step "Universal build $version"
-app=target/QuotaSurf.app
 output=target/dist
 dmg=$output/QuotaSurf.dmg
 rm -rf "$app" "$output"
