@@ -6,27 +6,32 @@
 <p align="center">Claude Code · Codex · Antigravity · <a href="#supported-tools">and more</a></p>
 
 <p align="center">
+  <a href="https://ko-fi.com/papaiatis"><img src="docs/support.svg" width="480" alt="Free for everyone. Your support keeps it that way. Buy me a coffee on Ko-fi"></a>
+</p>
+
+<p align="center"><a href="#get-started">Get started</a> · <a href="#supported-tools">Supported tools</a> · <a href="#make-it-yours">Settings</a> · <a href="#privacy">Privacy</a></p>
+
+<p align="center">
+  <img src="docs/demo.gif" width="400" alt="Demo: a click on the wave in the menu bar opens the dashboard, then the compact view and the share card">
+</p>
+<p align="center"><em>Shown with sample data.</em></p>
+
+<p align="center">
   <a href="https://github.com/papaiatis/QuotaSurf/releases/latest/download/QuotaSurf.dmg"><img src="docs/download.svg" width="320" alt="Download QuotaSurf for macOS (.dmg)"></a>
   <br>
   <sub>macOS 14+ · Apple Silicon &amp; Intel · <a href="https://github.com/papaiatis/QuotaSurf/releases/latest">Release notes &amp; checksum</a></sub>
 </p>
 
-<p align="center">☕ <strong>QuotaSurf is free. If it helps you, <a href="https://ko-fi.com/papaiatis">buy me a coffee on Ko-fi</a>.</strong></p>
-
-<p align="center"><a href="#get-started">Get started</a> · <a href="#supported-tools">Supported tools</a> · <a href="#make-it-yours">Settings</a> · <a href="#privacy">Privacy</a></p>
-
-<p align="center">
-  <img src="docs/dark.png" width="350" alt="Dark dashboard with quota dials for each provider, 12% weekly quota remaining and the next reset in 42 minutes">
-  &nbsp;
-  <img src="docs/compact.png" width="350" alt="Light dashboard showing the same sample quotas in compact rows">
-</p>
-<p align="center"><em>Dial and compact views with sample data.</em></p>
-
 By default, the menu bar shows your lowest remaining percentage. Click the wave to see which limit it belongs to and which one resets next. Those can be different windows. In the example above, Claude’s five-hour window resets in 42 minutes, but its weekly allowance has more than a day to go.
 
 ## Get started
 
-1. [Download the latest DMG](https://github.com/papaiatis/QuotaSurf/releases/latest/download/QuotaSurf.dmg), open it, and drag **QuotaSurf** to **Applications**.
+1. [Download the latest DMG](https://github.com/papaiatis/QuotaSurf/releases/latest/download/QuotaSurf.dmg), open it, and drag **QuotaSurf** to **Applications**. Or install it with [Homebrew](https://brew.sh):
+
+   ```sh
+   brew install --cask papaiatis/tap/quotasurf
+   ```
+
 2. Launch QuotaSurf and click the wave in your menu bar.
 3. QuotaSurf detects [signed-in command-line tools](#supported-tools) automatically. Open **Settings → Providers** to choose which ones to track.
 
@@ -53,6 +58,13 @@ Install the tools you use and run their sign-in commands in Terminal. QuotaSurf 
 - **Control refreshes.** The default is every 10 minutes. Change it in **Settings → General** or press **⌘R** with the dashboard open. Manual mode checks alerts when you refresh.
 - **Stay up to date.** When a new version is available, click **Update to …** at the bottom of the dashboard. QuotaSurf downloads it, checks its signature, and restarts.
 - **Share a snapshot.** Click the share button, review the card, and choose **Copy image**. You decide where to paste it.
+
+<p align="center">
+  <img src="docs/dark.png" width="350" alt="Dark dashboard with quota dials for each provider, 12% weekly quota remaining and the next reset in 42 minutes">
+  &nbsp;
+  <img src="docs/compact.png" width="350" alt="Light dashboard showing the same sample quotas in compact rows">
+</p>
+<p align="center"><em>Dial and compact views with sample data.</em></p>
 
 ## Privacy
 

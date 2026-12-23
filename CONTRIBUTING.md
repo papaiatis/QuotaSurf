@@ -63,6 +63,7 @@ You'll need a Developer ID Application certificate, notary credentials and the p
 2. Write the release notes in `target/release-notes.md`. The app shows them in the update window.
 3. Run `scripts/release.sh`. It runs the checks, then builds, signs, notarizes and packages everything in `target/dist`.
 4. Publish with the `gh release create` command that the script prints. It uploads the disk image and `appcast.xml`, the update feed. Installed apps read the feed of the latest release, so every release needs both files.
+5. Update `version` and `sha256` in [`Casks/quotasurf.rb`](https://github.com/papaiatis/homebrew-tap/blob/main/Casks/quotasurf.rb) of the Homebrew tap. The script prints both values. Until then, Homebrew installs the previous version, which then offers the update.
 
 `scripts/release.sh --dry-run` does the same without notarization.
 
