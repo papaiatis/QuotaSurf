@@ -367,7 +367,7 @@ struct Panel: View {
           Text(
             "QuotaSurf · "
               + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-                ?? "0.2.1"))
+                ?? "development"))
         } else if !store.busy.isEmpty {
           ProgressView().controlSize(.small)
           Text("Refreshing…")

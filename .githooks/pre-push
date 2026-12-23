@@ -1,0 +1,10 @@
+#!/bin/bash
+# Enable once per clone: git config core.hooksPath .githooks
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+# Git sets these for hooks, and they would confuse other git commands.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Note: the checks include your uncommitted changes, but the push does not."
+fi
+scripts/check.sh || { echo "Push stopped: fix the failed checks."; exit 1; }

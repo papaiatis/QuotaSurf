@@ -2,6 +2,9 @@
 set -eu
 cd "$(dirname "$0")"
 export MACOSX_DEPLOYMENT_TARGET=14.0
+# Raise both for a release.
+version=0.2.1
+build=3
 
 app="target/QuotaSurf.app"
 resources="$app/Contents/Resources"
@@ -71,8 +74,8 @@ ${icon_name_plist}
 <key>CFBundleExecutable</key><string>QuotaSurf</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
-<key>CFBundleVersion</key><string>3</string>
-<key>CFBundleShortVersionString</key><string>0.2.1</string>
+<key>CFBundleVersion</key><string>${build}</string>
+<key>CFBundleShortVersionString</key><string>${version}</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST

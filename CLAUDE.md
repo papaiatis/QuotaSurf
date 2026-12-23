@@ -11,6 +11,9 @@ QuotaSurf is a macOS 14+ menu bar app that shows the remaining quota of AI codin
 UNIVERSAL=1 ./build.sh                       # arm64 + x86_64, needs the x86_64-apple-darwin Rust target
 SIGN_IDENTITY="Developer ID Application: …" ./build.sh
 
+scripts/check.sh                             # every test and static check, also the pre-push hook
+scripts/release.sh --dry-run                 # universal signed DMG without notarization
+
 cargo test --locked                          # all tests
 cargo test --locked providers::devin         # one module
 cargo test --locked reset_time_does_not_drift # one test
@@ -24,7 +27,9 @@ swiftc -typecheck -parse-as-library *.swift  # fast Swift check without a build
 target/QuotaSurf.app/Contents/MacOS/collector Claude [/path/to/claude]
 ```
 
-There is no Xcode project or Swift package. `build.sh` calls `swiftc` directly, so **a new Swift file must be added to `sources` in `build.sh`**. It also generates `Info.plist`, which holds the app version and bundle ID. `Widget.swift` has a fallback version string.
+There is no Xcode project or Swift package. `build.sh` calls `swiftc` directly, so **a new Swift file must be added to `sources` in `build.sh`**. It also generates `Info.plist`. The app version and build number are the variables at its top.
+
+There is no CI. `.githooks/pre-push` runs the checks after `git config core.hooksPath .githooks`.
 
 There are no Swift tests. Only the Rust helper is tested.
 
