@@ -11,6 +11,7 @@ build=6
 update_key=l7cYxILZzTv0m5a/YalWM3HDogkfvD5NmFDf5j1jpq4=
 
 app="target/QuotaSurf.app"
+scripts/not-running.sh "$app"
 resources="$app/Contents/Resources"
 icons=target/QuotaSurf.iconset
 sparkle=$(scripts/sparkle.sh)
