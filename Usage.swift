@@ -138,6 +138,13 @@ struct Snapshot: Codable {
       checkAll()
     }
   }
+  /// Natural height of the dashboard's quota list.
+  @Published var listHeight: CGFloat = 0 {
+    didSet {
+      // Resizing during layout is not allowed, so wait for it to finish.
+      if listHeight != oldValue { Task { resize?() } }
+    }
+  }
   var resize: (() -> Void)?
   var timer: Timer?
   var expiry: Timer?

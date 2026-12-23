@@ -18,6 +18,14 @@ struct ProviderIcon: View {
   }
 }
 struct Panel: View {
+  static let header: CGFloat = 56
+  static let spotlight: CGFloat = 118
+  static let footer: CGFloat = 38
+  static let divider: CGFloat = 1
+  /// Dashboard height around the quota list.
+  static func chrome(spotlight shown: Bool) -> CGFloat {
+    header + (shown ? spotlight : 0) + divider + footer
+  }
   @ObservedObject var store: Store
   @AppStorage("clockTime") var clockTime = false
   @State var copied = false
@@ -67,7 +75,7 @@ struct Panel: View {
         Text(store.busy.isEmpty ? (upcoming ? "No scheduled reset" : "No quota data") : "Checking…")
       }
     }.lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 13).frame(
-      maxWidth: .infinity, minHeight: 118, alignment: .leading
+      maxWidth: .infinity, minHeight: Self.spotlight, maxHeight: Self.spotlight, alignment: .leading
     ).foregroundStyle(.white)
       .background {
         Canvas { context, size in
@@ -238,10 +246,55 @@ struct Panel: View {
       Spacer()
     }.padding(20)
   }
-  var body: some View {
-    GeometryReader { area in content(availableHeight: area.size.height) }
+  /// Column titles and provider rows, or the welcome message.
+  var list: some View {
+    VStack(spacing: 0) {
+      if store.enabled.isEmpty {
+        welcome
+      } else {
+        HStack(spacing: 4) {
+          Text("Quota left").frame(width: 158, alignment: .leading)
+          Text("5 hours").frame(maxWidth: .infinity)
+          Text("Weekly").frame(maxWidth: .infinity)
+        }.font(.system(size: 12, weight: .semibold)).foregroundStyle(muted).frame(height: 34)
+        ForEach(store.enabled) { provider in
+          if provider != store.enabled.first { Divider() }
+          row(provider)
+        }
+      }
+    }.padding(.horizontal, 20)
   }
-  func content(availableHeight: CGFloat) -> some View {
+  var welcome: some View {
+    VStack(spacing: 12) {
+      HStack(spacing: -3) {
+        ForEach(Provider.all) { ProviderIcon(provider: $0) }
+      }
+      Text("See your AI limits at a glance").font(.title2.bold())
+      Text(
+        "Connect a signed-in command-line tool to see how much quota is left and when it resets."
+      ).multilineTextAlignment(.center).foregroundStyle(muted)
+      Button("Choose providers") {
+        store.section = "Providers"
+        store.settings = true
+      }.buttonStyle(.borderedProminent).tint(mint).controlSize(.large)
+    }.padding(.vertical, 54)
+  }
+  /// Reports the list's natural height so the window can fit it. If the screen is too short,
+  /// the list shrinks instead of scrolling.
+  var fittedList: some View {
+    GeometryReader { area in
+      let scale = min(1, max(0.1, area.size.height / max(1, store.listHeight)))
+      list.fixedSize(horizontal: false, vertical: true)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: {
+          store.listHeight = $0
+        }
+        .frame(width: area.size.width / scale)
+        .scaleEffect(scale, anchor: .topLeading)
+    }
+  }
+  var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 14) {
         HStack(spacing: 7) {
@@ -285,45 +338,16 @@ struct Panel: View {
           }
         }.help(settings || sharing ? "Done" : "Settings")
       }.buttonStyle(.plain).font(.system(size: 16, weight: .medium)).padding(.horizontal, 20).frame(
-        height: 56)
+        height: Self.header)
       if sharing {
         sharePreview
       } else if settings {
         Preferences(store: store).tint(mint)
       } else {
         TimelineView(.everyMinute) { _ in
-          if !store.enabled.isEmpty {
-            if availableHeight >= 460 { spotlight }
-            HStack(spacing: 4) {
-              Text("Quota left").frame(width: 158, alignment: .leading)
-              Text("5 hours").frame(maxWidth: .infinity)
-              Text("Weekly").frame(maxWidth: .infinity)
-            }.font(.system(size: 12, weight: .semibold)).foregroundStyle(muted).padding(
-              .horizontal, 20
-            ).frame(height: 34)
-          }
-          ScrollView {
-            VStack(spacing: 0) {
-              ForEach(store.enabled) { provider in
-                if provider != store.enabled.first { Divider() }
-                row(provider)
-              }
-              if store.enabled.isEmpty {
-                VStack(spacing: 12) {
-                  HStack(spacing: -3) {
-                    ForEach(Provider.all) { ProviderIcon(provider: $0) }
-                  }
-                  Text("See your AI limits at a glance").font(.title2.bold())
-                  Text(
-                    "Connect a signed-in command-line tool to see how much quota is left and when it resets."
-                  ).multilineTextAlignment(.center).foregroundStyle(muted)
-                  Button("Choose providers") {
-                    store.section = "Providers"
-                    store.settings = true
-                  }.buttonStyle(.borderedProminent).tint(mint).controlSize(.large)
-                }.padding(.vertical, 54)
-              }
-            }.padding(.horizontal, 20)
+          VStack(spacing: 0) {
+            if !store.enabled.isEmpty { spotlight }
+            fittedList
           }
         }
       }
@@ -355,7 +379,7 @@ struct Panel: View {
         Divider().frame(height: 12)
         Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain).keyboardShortcut("q")
       }.font(.system(size: 12, weight: .medium)).foregroundStyle(muted).padding(.horizontal, 20)
-        .frame(height: 38)
+        .frame(height: Self.footer)
     }.foregroundStyle(ink).frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(
         dark
@@ -465,6 +489,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     store.refreshPermission()
     store.wake()
     position()
+    // Lay out once so the list height is known before the window appears.
+    panel.contentView?.layoutSubtreeIfNeeded()
+    position()
     panel.makeKeyAndOrderFront(nil)
   }
   func position() {
@@ -478,11 +505,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
     let visible = screen.visibleFrame.insetBy(dx: 8, dy: 8)
     let top = min(visible.maxY, screen.frame.maxY - NSStatusBar.system.thickness - 6)
     let width = min(410, visible.width)
-    let rows = store.enabled.reduce(0) { total, provider in
-      total + max(1, Set((store.results[provider.id]?.rows ?? []).map { $0.group }).count)
-    }
-    let ideal = store.settings ? 650 : max(465, 254 + rows * (store.compact ? 68 : 94))
-    let height = min(CGFloat(ideal), top - visible.minY)
+    let ideal =
+      store.settings
+      ? 650 : max(465, Panel.chrome(spotlight: !store.enabled.isEmpty) + store.listHeight)
+    let height = min(ideal, top - visible.minY)
     let center = screen.frame.intersects(anchor) ? anchor.midX : NSEvent.mouseLocation.x
     let x = min(max(visible.minX, center - width / 2), visible.maxX - width)
     panel.setFrame(NSRect(x: x, y: top - height, width: width, height: height), display: true)
